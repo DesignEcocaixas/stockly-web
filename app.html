@@ -1,0 +1,897 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Stockly — Controle Logístico</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@600;700&display=swap"
+    rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <script src="https://unpkg.com/@phosphor-icons/web"></script>
+  <link rel="stylesheet" href="assets/css/stockly.css">
+</head>
+
+<body>
+  <!-- TOPBAR -->
+  <header class="stk-topbar px-3 px-lg-4 d-flex align-items-center justify-content-between">
+    <div class="d-flex align-items-center gap-2">
+      <button class="btn btn-sm text-white d-lg-none p-1" data-bs-toggle="offcanvas" data-bs-target="#mobileNav">
+        <i class="ph ph-list fs-4"></i>
+      </button>
+      <svg width="32" height="32" viewBox="0 0 48 48" fill="none">
+        <path d="M24 6L40 15V31L24 40L8 31V15L24 6Z" fill="#163C6B" stroke="#FFFFFF" stroke-width="2" />
+        <path d="M7 27C7 35 16 42 29 40C35 39 40 35 42 30" stroke="#10B981" stroke-width="4.5" stroke-linecap="round" />
+        <path d="M36 29L43 28L42 35" stroke="#10B981" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+      <span class="font-display fs-5 text-white">Stockly</span>
+    </div>
+
+    <div class="d-flex align-items-center gap-3">
+      <button class="btn btn-link text-white position-relative p-1" id="btnAlertasTop" title="Itens em alerta">
+        <i class="ph ph-bell fs-5"></i>
+        <span id="badgeAlertasTop"
+          class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-success d-none"
+          style="font-size:0.65rem;">0</span>
+      </button>
+      <div class="dropdown">
+        <button class="btn btn-sm text-white d-flex align-items-center gap-2 border-0" data-bs-toggle="dropdown">
+          <i class="ph-fill ph-user-circle fs-4"></i>
+          <span class="d-none d-sm-inline small fw-medium" id="topUserName">Usuário</span>
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0">
+          <li><button class="dropdown-item text-danger d-flex align-items-center gap-2" id="btnLogout"><i
+                class="ph ph-sign-out"></i> Sair</button></li>
+        </ul>
+      </div>
+    </div>
+  </header>
+
+  <div class="stk-shell">
+    <!-- SIDEBAR DESKTOP -->
+    <aside class="stk-sidebar">
+      <nav id="sidebarNav">
+        <button class="stk-nav-btn active" data-view="inicio"><i class="ph ph-house"></i> Início</button>
+        <button class="stk-nav-btn" data-view="estoque"><i class="ph ph-cube"></i> Estoque</button>
+        <button class="stk-nav-btn" data-view="compras"><i class="ph ph-shopping-cart"></i> Compras</button>
+        <button class="stk-nav-btn" data-view="suprimentos"><i class="ph ph-stack"></i> Suprimentos</button>
+      </nav>
+    </aside>
+
+    <!-- CONTEÚDO PRINCIPAL -->
+    <main class="stk-main">
+      <!-- VIEW: INÍCIO -->
+      <section id="view-inicio" class="stk-view">
+        <div class="mb-4">
+          <h2 class="h4 mb-1">Olá, <span id="greetName">gestor</span>!</h2>
+          <p class="text-secondary small mb-0">Aqui está o resumo da sua operação logística.</p>
+        </div>
+
+        <div class="row g-3 mb-4" id="kpiContainer">
+          <div class="col-6 col-xl-3">
+            <div class="stk-kpi stk-kpi-green stk-kpi-clickable h-100 d-flex flex-column" role="button"
+              onclick="StocklyApp.abrirDetalheKpi('chapas')">
+              <i class="ph ph-arrow-up-right stk-kpi-arrow text-success"></i>
+              <i class="ph ph-cube fs-4 mb-2 d-block text-success"></i>
+              <div class="small text-secondary">Chapas em Estoque (Pallets)</div>
+              <div class="stk-kpi-value" id="kpiPallets">--</div>
+              <div class="stk-kpi-breakdown mt-auto" id="kpiDetailChapas"></div>
+            </div>
+          </div>
+
+          <div class="col-6 col-xl-3">
+            <div class="stk-kpi stk-kpi-blue stk-kpi-clickable h-100 d-flex flex-column" role="button"
+              onclick="StocklyApp.abrirDetalheKpi('compras')">
+              <i class="ph ph-arrow-up-right stk-kpi-arrow text-primary"></i>
+              <i class="ph ph-shopping-cart fs-4 mb-2 d-block text-primary"></i>
+              <div class="small text-secondary">Compras em Aberto</div>
+              <div class="stk-kpi-value" id="kpiCompras">--</div>
+              <div class="stk-kpi-breakdown mt-auto" id="kpiDetailCompras"></div>
+            </div>
+          </div>
+
+          <div class="col-6 col-xl-3">
+            <div class="stk-kpi stk-kpi-amber stk-kpi-clickable h-100 d-flex flex-column" role="button"
+              onclick="StocklyApp.abrirDetalheKpi('comprar')">
+              <i class="ph ph-arrow-up-right stk-kpi-arrow text-warning"></i>
+              <i class="ph ph-warning fs-4 mb-2 d-block text-warning"></i>
+              <div class="small text-secondary">Abaixo do Mínimo</div>
+              <div class="stk-kpi-value" id="kpiComprar">--</div>
+              <div class="stk-kpi-breakdown mt-auto" id="kpiDetailComprar"></div>
+            </div>
+          </div>
+
+          <div class="col-6 col-xl-3">
+            <div class="stk-kpi stk-kpi-red stk-kpi-clickable h-100 d-flex flex-column" role="button"
+              onclick="StocklyApp.abrirDetalheKpi('sem_estoque')">
+              <i class="ph ph-arrow-up-right stk-kpi-arrow text-danger"></i>
+              <i class="ph ph-x-circle fs-4 mb-2 d-block text-danger"></i>
+              <div class="small text-secondary">Sem Estoque</div>
+              <div class="stk-kpi-value" id="kpiSemEstoque">--</div>
+              <div class="stk-kpi-breakdown mt-auto" id="kpiDetailSemEstoque"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="stk-card p-3 p-md-4" id="alertasCard">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <h3 class="h6 mb-0">Alertas de Reposição (Todos os Insumos)</h3>
+            <button class="btn btn-sm btn-outline-secondary" onclick="StocklyApp.loadDashboard()">
+              <i class="ph ph-arrows-clockwise"></i> Atualizar
+            </button>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 small">
+              <thead class="table-light">
+                <tr>
+                  <th>Categoria</th>
+                  <th>Medida / Modelo</th>
+                  <th>Fornecedor</th>
+                  <th>Saldo</th>
+                  <th>Mínimo</th>
+                  <th>Status</th>
+                  <th class="text-end">Ação</th>
+                </tr>
+              </thead>
+              <tbody id="tbAlertas"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW: ESTOQUE (CHAPAS PARDO / BRANCO + DEMAIS INSUMOS) -->
+      <section id="view-estoque" class="stk-view d-none">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div>
+            <h2 class="h4 mb-0">Controle de Estoque</h2>
+            <p class="small text-secondary mb-0">Ajuste saldos e acompanhe o semáforo automático por insumo.</p>
+          </div>
+          <div class="d-flex gap-2">
+            <select id="filtroCategoria" class="form-select form-select-sm" style="width:auto;"></select>
+            <select id="filtroQualidade" class="form-select form-select-sm" style="width:auto;">
+              <option value="">Todos os Materiais</option>
+              <option value="PARDO">Pardo</option>
+              <option value="BRANCO">Branco</option>
+            </select>
+            <select id="filtroAlerta" class="form-select form-select-sm" style="width:auto;">
+              <option value="">Todos status</option>
+              <option value="SEM_ESTOQUE">Sem Estoque</option>
+              <option value="COMPRAR">Comprar</option>
+              <option value="OK">OK</option>
+            </select>
+            <input type="search" id="filtroBusca" class="form-control form-control-sm"
+              placeholder="Buscar medida, modelo ou chapa...">
+          </div>
+        </div>
+
+        <div class="stk-card p-3" id="estoqueCard">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 small">
+              <thead class="table-light">
+                <tr>
+                  <th>Material</th>
+                  <th>Medida</th>
+                  <th>Tamanho</th>
+                  <th>Fornecedor</th>
+                  <th>Saldo</th>
+                  <th>Mínimo</th>
+                  <th>Status</th>
+                  <th>Sug. Compra</th>
+                  <th class="text-end">Editar</th>
+                </tr>
+              </thead>
+              <tbody id="tbEstoque"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW: COMPRAS -->
+      <section id="view-compras" class="stk-view d-none">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div>
+            <h2 class="h4 mb-0">Pedidos de Compra & Entregas</h2>
+            <p class="small text-secondary mb-0">Acompanhe pedidos abertos, entregas parciais e entrada manual no
+              estoque.</p>
+          </div>
+          <button class="btn btn-stockly btn-sm d-flex align-items-center gap-2" data-bs-toggle="modal"
+            data-bs-target="#modalNovoPedido">
+            <i class="ph ph-plus-circle fs-5"></i> Novo Pedido
+          </button>
+        </div>
+
+        <div class="stk-card p-3" id="comprasCard">
+          <div id="listaCompras" class="d-flex flex-column gap-3"></div>
+        </div>
+      </section>
+
+      <!-- VIEW: SUPRIMENTOS (FORNECEDORES, CATÁLOGO E AUDITORIA) -->
+      <section id="view-suprimentos" class="stk-view d-none">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div>
+            <h2 class="h4 mb-0">Fornecedores & Suprimentos</h2>
+            <p class="small text-secondary mb-0">Gerencie parceiros, catálogo de insumos e histórico de movimentações.
+            </p>
+          </div>
+          <div class="d-flex gap-2">
+            <button class="btn btn-outline-secondary btn-sm d-flex align-items-center gap-1"
+              onclick="StocklyApp.abrirModalFornecedor()">
+              <i class="ph ph-buildings fs-6"></i> Novo Fornecedor
+            </button>
+            <button class="btn btn-stockly btn-sm d-flex align-items-center gap-1"
+              onclick="StocklyApp.abrirModalInsumo()">
+              <i class="ph ph-plus-circle fs-6"></i> Novo Insumo
+            </button>
+          </div>
+        </div>
+
+        <ul class="nav nav-pills gap-2 mb-3" id="suprimentosTabs">
+          <li class="nav-item">
+            <button class="nav-link active btn-sm d-flex align-items-center gap-1" data-bs-toggle="pill"
+              data-bs-target="#tabFornecedores" type="button">
+              <i class="ph ph-buildings"></i> Fornecedores (<span id="cntFornecedores">0</span>)
+            </button>
+          </li>
+          <li class="nav-item">
+            <button class="nav-link btn-sm d-flex align-items-center gap-1" data-bs-toggle="pill"
+              data-bs-target="#tabInsumos" type="button">
+              <i class="ph ph-stack"></i> Catálogo de Insumos (<span id="cntInsumos">0</span>)
+            </button>
+          </li>
+          <li class="nav-item">
+            <button class="nav-link btn-sm d-flex align-items-center gap-1" data-bs-toggle="pill"
+              data-bs-target="#tabMovimentacoes" type="button" onclick="StocklyApp.loadMovimentacoes()">
+              <i class="ph ph-clock-counter-clockwise"></i> Movimentações
+            </button>
+          </li>
+        </ul>
+
+        <div class="tab-content">
+          <!-- ABA FORNECEDORES -->
+          <div class="tab-pane fade show active" id="tabFornecedores">
+            <div class="stk-card p-3" id="fornecedoresCard">
+              <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 small">
+                  <thead class="table-light">
+                    <tr>
+                      <th>Fornecedor</th>
+                      <th>Categoria Principal</th>
+                      <th>Contato</th>
+                      <th>Prazo Médio</th>
+                      <th>Observação</th>
+                      <th class="text-end">Ações</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tbFornecedores"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- ABA INSUMOS -->
+          <div class="tab-pane fade" id="tabInsumos">
+            <div class="stk-card p-3" id="insumosCard">
+              <div class="d-flex flex-wrap gap-2 mb-3">
+                <select id="filtroSupCategoria" class="form-select form-select-sm" style="width:auto;"></select>
+                <input type="search" id="filtroSupBusca" class="form-control form-control-sm" style="max-width:260px;"
+                  placeholder="Buscar medida, modelo ou caixas...">
+              </div>
+              <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 small">
+                  <thead class="table-light">
+                    <tr>
+                      <th>Categoria</th>
+                      <th>Material</th>
+                      <th>Medida</th>
+                      <th>Modelo</th>
+                      <th>Modelos da Chapa</th>
+                      <th>Un. Estoque / Compra</th>
+                      <th class="text-end">Ações</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tbInsumos"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- ABA MOVIMENTAÇÕES -->
+          <div class="tab-pane fade" id="tabMovimentacoes">
+            <div class="stk-card p-3" id="movimentacoesCard">
+              <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 small">
+                  <thead class="table-light">
+                    <tr>
+                      <th>Data/Hora</th>
+                      <th>Insumo</th>
+                      <th>Fornecedor</th>
+                      <th>Tipo</th>
+                      <th>Variação</th>
+                      <th>Motivo</th>
+                      <th>Usuário</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tbMovimentacoes"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL AJUSTE DE ESTOQUE -->
+  <div class="modal fade" id="modalAjusteEstoque" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <form class="modal-content border-0 shadow" id="formAjusteEstoque">
+        <div class="modal-header">
+          <h5 class="modal-title font-display h6 mb-0" id="ajusteTitulo">Ajustar Estoque</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body" id="ajusteBody">
+          <input type="hidden" id="ajusteId">
+          <div class="row g-3">
+            <div class="col-6">
+              <label class="form-label small fw-medium">Saldo Atual (<span id="ajusteUnidade">un</span>)</label>
+              <input type="number" step="0.01" id="ajusteSaldo" class="form-control" required>
+            </div>
+            <div class="col-6">
+              <label class="form-label small fw-medium">Estoque Mínimo</label>
+              <input type="number" step="0.01" id="ajusteMinimo" class="form-control" required>
+            </div>
+            <div class="col-6">
+              <label class="form-label small fw-medium">Qtd. Sugerida de Compra</label>
+              <input type="number" step="1" id="ajusteSugestao" class="form-control">
+            </div>
+            <div class="col-6">
+              <label class="form-label small fw-medium">Motivo do Ajuste</label>
+              <input type="text" id="ajusteMotivo" class="form-control" placeholder="Ex: Contagem diária">
+            </div>
+            <div class="col-12">
+              <label class="form-label small fw-medium">Observação</label>
+              <input type="text" id="ajusteObs" class="form-control" placeholder="Ex: Aguardando 50mil">
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer border-0">
+          <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-stockly btn-sm">Salvar Alteração</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL RECEBIMENTO (COM ENTRADA MANUAL EM PALLETS/UNIDADE DE ESTOQUE) -->
+  <div class="modal fade" id="modalRecebimento" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <form class="modal-content border-0 shadow" id="formRecebimento">
+        <div class="modal-header">
+          <h5 class="modal-title font-display h6 mb-0">Registrar Recebimento</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body" id="recBody">
+          <input type="hidden" id="recItemId">
+          <p class="small text-secondary mb-3" id="recResumo"></p>
+          <div class="row g-3">
+            <div class="col-6">
+              <label class="form-label small fw-medium">Data do Recebimento</label>
+              <input type="date" id="recData" class="form-control" required>
+            </div>
+            <div class="col-6">
+              <label class="form-label small fw-medium">Nota Fiscal</label>
+              <input type="text" id="recNF" class="form-control" placeholder="Opcional">
+            </div>
+            <div class="col-6">
+              <label class="form-label small fw-medium">Qtd. Entregue (<span id="recUnCompra">chapas</span>)</label>
+              <input type="number" step="0.01" id="recQtdEntregue" class="form-control" required>
+            </div>
+            <div class="col-6">
+              <label class="form-label small fw-medium">Entrada no Estoque (<span
+                  id="recUnEstoque">pallets</span>)</label>
+              <input type="number" step="0.01" id="recEntradaManual" class="form-control"
+                placeholder="Informe manualmente">
+            </div>
+            <div class="col-12">
+              <div class="form-check">
+                <input class="form-check-input" type="checkbox" id="recSemSaldo">
+                <label class="form-check-label small" for="recSemSaldo">Encerrar item como <strong>Sem Saldo</strong> no
+                  fornecedor</label>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer border-0">
+          <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-stockly btn-sm">Confirmar Recebimento</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL NOVO PEDIDO -->
+  <div class="modal fade" id="modalNovoPedido" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+      <form class="modal-content border-0 shadow" id="formNovoPedido">
+        <div class="modal-header">
+          <h5 class="modal-title font-display h6 mb-0">Novo Pedido de Compra</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body" id="novoPedidoBody">
+          <div class="row g-3 mb-3">
+            <div class="col-md-4">
+              <label class="form-label small fw-medium">Categoria</label>
+              <select id="pedCategoria" class="form-select" required></select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-medium">Fornecedor do Pedido</label>
+              <select id="pedFornecedor" class="form-select" required></select>
+            </div>
+            <div class="col-md-2">
+              <label class="form-label small fw-medium">Data Pedido</label>
+              <input type="date" id="pedData" class="form-control" required>
+            </div>
+            <div class="col-md-2">
+              <label class="form-label small fw-medium">Prev. Entrega</label>
+              <input type="date" id="pedPrevisao" class="form-control">
+            </div>
+          </div>
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="small fw-semibold">Itens do Pedido</span>
+            <button type="button" class="btn btn-sm btn-outline-success" id="btnAddLinhaPedido">
+              <i class="ph ph-plus"></i> Adicionar Item
+            </button>
+          </div>
+          <div id="linhasPedido" class="d-flex flex-column gap-2"></div>
+        </div>
+        <div class="modal-footer border-0">
+          <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-stockly btn-sm">Salvar Pedido</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL ENVIAR MENSAGEM DO PEDIDO (WHATSAPP / E-MAIL) -->
+  <div class="modal fade" id="modalEnviarPedido" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+      <form class="modal-content border-0 shadow" id="formEnviarPedido">
+        <div class="modal-header">
+          <div>
+            <h5 class="modal-title font-display h6 mb-0">
+              <i class="ph-fill ph-paper-plane-tilt text-success"></i>
+              Enviar Pedido ao Fornecedor
+            </h5>
+            <div class="small text-secondary" id="envioPedidoSubtitulo"></div>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+
+        <div class="modal-body" id="envioPedidoBody">
+          <input type="hidden" id="envioPedidoId">
+
+          <!-- Seleção de canais -->
+          <div class="d-flex flex-wrap gap-3 mb-3 p-2 rounded-3 bg-light border">
+            <div class="form-check form-switch mb-0">
+              <input class="form-check-input" type="checkbox" id="envioCanalZap" checked>
+              <label class="form-check-label small fw-semibold" for="envioCanalZap">
+                <i class="ph-fill ph-whatsapp-logo text-success"></i> WhatsApp
+              </label>
+            </div>
+            <div class="form-check form-switch mb-0">
+              <input class="form-check-input" type="checkbox" id="envioCanalEmail">
+              <label class="form-check-label small fw-semibold" for="envioCanalEmail">
+                <i class="ph-fill ph-envelope-simple text-primary"></i> E-mail
+              </label>
+            </div>
+          </div>
+
+          <!-- Campos de destino -->
+          <div class="row g-2 mb-3">
+            <div class="col-md-5" id="envioBlocoZap">
+              <label class="form-label small fw-medium mb-1" for="envioTelefone">WhatsApp do Fornecedor</label>
+              <input type="text" id="envioTelefone" class="form-control form-control-sm"
+                placeholder="Ex: (71) 99999-9999">
+            </div>
+            <div class="col-md-7 d-none" id="envioBlocoEmail">
+              <label class="form-label small fw-medium mb-1" for="envioEmail">E-mail do Fornecedor</label>
+              <input type="email" id="envioEmail" class="form-control form-control-sm"
+                placeholder="Ex: vendas@fornecedor.com.br">
+            </div>
+            <div class="col-12 d-none" id="envioBlocoAssunto">
+              <label class="form-label small fw-medium mb-1" for="envioAssunto">Assunto do E-mail</label>
+              <input type="text" id="envioAssunto" class="form-control form-control-sm"
+                placeholder="Assunto da mensagem">
+            </div>
+          </div>
+
+          <!-- Editor com formatação + imagens -->
+          <label class="form-label small fw-medium mb-1">Mensagem</label>
+          <div class="stk-editor-wrap">
+            <div class="stk-editor-toolbar">
+              <button type="button" class="stk-editor-btn" title="Negrito (Ctrl+B)" onmousedown="event.preventDefault()"
+                onclick="StocklyApp.execEditorCmd('bold')">
+                <i class="ph-bold ph-text-b"></i>
+              </button>
+              <button type="button" class="stk-editor-btn" title="Itálico (Ctrl+I)" onmousedown="event.preventDefault()"
+                onclick="StocklyApp.execEditorCmd('italic')">
+                <i class="ph-bold ph-text-italic"></i>
+              </button>
+              <button type="button" class="stk-editor-btn" title="Sublinhado (Ctrl+U)"
+                onmousedown="event.preventDefault()" onclick="StocklyApp.execEditorCmd('underline')">
+                <i class="ph-bold ph-text-underline"></i>
+              </button>
+              <span class="stk-editor-sep"></span>
+              <button type="button" class="stk-editor-btn" title="Lista com marcadores"
+                onmousedown="event.preventDefault()" onclick="StocklyApp.execEditorCmd('insertUnorderedList')">
+                <i class="ph-bold ph-list-bullets"></i>
+              </button>
+              <span class="stk-editor-sep"></span>
+              <label class="stk-editor-btn mb-0" title="Anexar imagens" for="envioInputImgs">
+                <i class="ph-bold ph-image"></i>
+              </label>
+              <input type="file" id="envioInputImgs" accept="image/*" multiple class="d-none">
+              <span class="small text-secondary ms-auto pe-1" style="font-size:0.72rem;">
+                Dica: também aceita Ctrl+V de prints
+              </span>
+            </div>
+            <div id="envioEditor" class="stk-editor-area" contenteditable="true"></div>
+          </div>
+
+          <div id="envioPreviewImgs" class="stk-img-thumbs"></div>
+        </div>
+
+        <div class="modal-footer border-0">
+          <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Agora não</button>
+          <button type="submit" class="btn btn-stockly btn-sm d-inline-flex align-items-center gap-1">
+            <i class="ph-fill ph-paper-plane-tilt"></i> Enviar Mensagem
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL FORNECEDOR -->
+  <div class="modal fade" id="modalFornecedor" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <form class="modal-content border-0 shadow" id="formFornecedor">
+        <div class="modal-header">
+          <h5 class="modal-title font-display h6 mb-0" id="fornModalTitulo">Novo Fornecedor</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body" id="fornModalBody">
+          <input type="hidden" id="fornId">
+          <div class="row g-3">
+            <div class="col-12">
+              <label class="form-label small fw-medium">Nome do Fornecedor</label>
+              <input type="text" id="fornNome" class="form-control" required placeholder="Ex: Klabin, Luminar...">
+            </div>
+            <div class="col-7">
+              <label class="form-label small fw-medium">Categoria Principal</label>
+              <select id="fornCategoria" class="form-select"></select>
+            </div>
+            <div class="col-5">
+              <label class="form-label small fw-medium">Prazo Médio (dias)</label>
+              <input type="number" id="fornPrazo" class="form-control" min="0" placeholder="Ex: 10">
+            </div>
+            <div class="col-12">
+              <label class="form-label small fw-medium">Contato (WhatsApp / Vendedor)</label>
+              <input type="text" id="fornContato" class="form-control" placeholder="Opcional">
+            </div>
+            <div class="col-12">
+              <label class="form-label small fw-medium">Observação</label>
+              <input type="text" id="fornObs" class="form-control" placeholder="Opcional">
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer border-0">
+          <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-stockly btn-sm">Salvar Fornecedor</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL INSUMO -->
+  <div class="modal fade" id="modalInsumo" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <form class="modal-content border-0 shadow" id="formInsumo">
+        <div class="modal-header">
+          <h5 class="modal-title font-display h6 mb-0" id="insumoModalTitulo">Novo Insumo</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body" id="insumoModalBody">
+          <input type="hidden" id="insumoId">
+          <div class="row g-3">
+            <div class="col-7">
+              <label class="form-label small fw-medium">Categoria</label>
+              <select id="insumoCategoria" class="form-select" required></select>
+            </div>
+            <div class="col-5">
+              <label class="form-label small fw-medium">Material</label>
+              <select id="insumoQualidade" class="form-select">
+                <option value="NA">Não se aplica</option>
+                <option value="PARDO">Pardo</option>
+                <option value="BRANCO">Branco</option>
+              </select>
+            </div>
+            <div class="col-6">
+              <label class="form-label small fw-medium">Modelo / Tamanho</label>
+              <input type="text" id="insumoNome" class="form-control" required
+                placeholder="Ex: C1, Família, Tinta Azul">
+            </div>
+            <div class="col-6">
+              <label class="form-label small fw-medium">Medida / Embalagem</label>
+              <input type="text" id="insumoMedida" class="form-control" placeholder="Ex: 945 x 515 ou Balde 20 kg">
+            </div>
+            <div class="col-12">
+              <label class="form-label small fw-medium">Modelos da Chapa</label>
+              <input type="text" id="insumoRef" class="form-control"
+                placeholder="Opcional — separe por vírgula (Ex: Pizza 35cm, Pizza 30cm)">
+            </div>
+            <div class="col-12 border-top pt-3" id="blocoEstoqueInicial">
+              <div class="form-check mb-2">
+                <input class="form-check-input" type="checkbox" id="insumoIniciarEstoque" checked>
+                <label class="form-check-label small fw-medium" for="insumoIniciarEstoque">
+                  Já adicionar na tabela de Estoque com alerta ativo
+                </label>
+              </div>
+              <div class="row g-2" id="camposEstoqueInicial">
+                <div class="col-6">
+                  <label class="form-label small">Fornecedor no Estoque</label>
+                  <select id="insumoFornEstoque" class="form-select form-select-sm"></select>
+                </div>
+                <div class="col-3">
+                  <label class="form-label small">Saldo</label>
+                  <input type="number" step="0.01" id="insumoSaldoIni" class="form-control form-control-sm" value="0">
+                </div>
+                <div class="col-3">
+                  <label class="form-label small">Mínimo</label>
+                  <input type="number" step="0.01" id="insumoMinIni" class="form-control form-control-sm" value="1">
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer border-0">
+          <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-stockly btn-sm">Salvar Insumo</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL DETALHE DOS KPIs DO DASHBOARD -->
+  <div class="modal fade" id="modalDetalheKpi" tabindex="-1">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content border-0 shadow">
+        <div class="modal-header border-bottom">
+          <div class="d-flex align-items-center gap-2">
+            <span id="kpiModalIcone" class="fs-4 lh-1"></span>
+            <div>
+              <h5 class="modal-title font-display h6 mb-0" id="kpiModalTitulo">Detalhes</h5>
+              <div class="small text-secondary" id="kpiModalSubtitulo"></div>
+            </div>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+
+        <div class="modal-body" id="kpiModalBody" style="min-height: 220px;">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div id="kpiModalResumo" class="d-flex flex-wrap gap-2 small"></div>
+            <div class="input-group input-group-sm" style="max-width: 280px;">
+              <span class="input-group-text bg-white border-end-0 text-secondary">
+                <i class="ph ph-magnifying-glass"></i>
+              </span>
+              <input type="search" id="kpiModalBusca" class="form-control border-start-0"
+                placeholder="Filtrar nesta lista...">
+            </div>
+          </div>
+
+          <div id="kpiModalConteudo"></div>
+        </div>
+
+        <div class="modal-footer border-top d-flex justify-content-between">
+          <button type="button" class="btn btn-outline-secondary btn-sm d-flex align-items-center gap-1"
+            id="kpiModalBtnIrPara">
+            <i class="ph ph-arrow-square-out"></i> Abrir tela completa
+          </button>
+          <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Fechar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTÃO FLUTUANTE INTERATIVO — LEILA -->
+  <button type="button" id="btnLeilaFab" class="stk-leila-fab" onclick="StocklyApp.abrirAssistente()"
+    aria-label="Pergunte à Leila">
+    <span class="stk-leila-aura" aria-hidden="true"></span>
+    <span class="stk-leila-shell">
+      <span class="stk-leila-sheen" aria-hidden="true"></span>
+      <span class="stk-leila-icon" aria-hidden="true">
+        <i class="ph-fill ph-sparkle"></i>
+      </span>
+      <span class="stk-leila-text-wrap">
+        <span class="stk-leila-text-inner">
+          <span class="stk-leila-label" id="leilaFabLabel">Olá, eu sou a Leila</span>
+        </span>
+      </span>
+    </span>
+    <span class="stk-leila-badge d-none" id="fabAssistBadge">0</span>
+  </button>
+
+  <!-- PAINEL LATERAL: ASSISTENTE DE COMPRAS (SUGESTÕES + CHAT) -->
+  <div class="offcanvas offcanvas-end stk-assist-offcanvas" tabindex="-1" id="offcanvasAssistente">
+    <div class="offcanvas-header text-white" style="background: var(--stk-navy);">
+      <div class="d-flex align-items-center gap-2">
+        <i class="ph-fill ph-sparkle fs-4" style="color: var(--stk-teal-soft);"></i>
+        <div>
+          <h5 class="offcanvas-title font-display h6 mb-0">Assistente Leila</h5>
+          <div class="small opacity-75">Veja sugestões de compra ou converse com Leila</div>
+        </div>
+      </div>
+      <div class="d-flex align-items-center gap-1">
+        <button type="button" class="btn btn-sm btn-outline-light border-0" onclick="StocklyApp.treinarPadroes()"
+          title="Recalcular padrões (Python)">
+          <i class="ph ph-brain fs-5"></i>
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-light border-0" onclick="StocklyApp.carregarAssistente()"
+          title="Atualizar">
+          <i class="ph ph-arrows-clockwise fs-5"></i>
+        </button>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas"></button>
+      </div>
+    </div>
+
+    <div class="offcanvas-body bg-light p-3" id="assistenteBody">
+      <!-- Abas: Sugestões vs Chat -->
+      <ul class="nav nav-pills nav-fill gap-2 mb-3" id="assistTabs">
+        <li class="nav-item">
+          <button class="nav-link active btn-sm py-1 d-flex align-items-center justify-content-center gap-1"
+            data-bs-toggle="pill" data-bs-target="#assistTabSugestoes" type="button">
+            <i class="ph ph-lightbulb"></i> Sugestões
+          </button>
+        </li>
+        <li class="nav-item">
+          <button class="nav-link btn-sm py-1 d-flex align-items-center justify-content-center gap-1"
+            data-bs-toggle="pill" data-bs-target="#assistTabChat" type="button">
+            <i class="ph ph-chat-circle-dots"></i> Converse com Leila
+          </button>
+        </li>
+      </ul>
+
+      <div class="tab-content">
+        <!-- ABA 1: SUGESTÕES -->
+        <div class="tab-pane fade show active" id="assistTabSugestoes">
+          <div class="stk-card p-3 mb-3" id="assistEcoBox"></div>
+          <div class="d-flex flex-wrap gap-2 mb-3" id="assistFiltros">
+            <button class="btn btn-sm btn-dark" data-filtro="COMPRAR_AGORA">Prioritários</button>
+            <button class="btn btn-sm btn-outline-secondary" data-filtro="EM_TRANSITO">Já em Trânsito</button>
+            <button class="btn btn-sm btn-outline-secondary" data-filtro="TODOS">Todos</button>
+          </div>
+          <div id="assistLista" class="d-flex flex-column gap-2"></div>
+        </div>
+
+        <!-- ABA 2: CHAT -->
+        <div class="tab-pane fade" id="assistTabChat">
+          <div class="stk-chat-wrap" id="assistChatContainer">
+            <div class="d-flex flex-wrap gap-1 mb-2">
+              <div class="d-flex flex-wrap gap-1 mb-2" id="assistChips"></div>
+            </div>
+
+            <div class="stk-chat-messages mb-2" id="chatMessages">
+              <div class="stk-msg bot">
+                Olá! Pergunte sobre <strong>pallets/chapas por fornecedor</strong>, <strong>medidas</strong>,
+                <strong>materiais</strong>, <strong>pedidos em aberto</strong> ou <strong>padrões de prazo e
+                  consumo</strong>.
+              </div>
+            </div>
+
+            <form id="formChatAssist" class="d-flex gap-2 pt-2 border-top">
+              <input type="text" id="chatInput" class="form-control form-control-sm"
+                placeholder="Ex: Estoque de 725 x 417 da Sapelba..." autocomplete="off" required>
+              <button type="submit" class="btn btn-stockly btn-sm px-3">
+                <i class="ph-fill ph-paper-plane-right"></i>
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- MODAL ENSINAR TERMO AO ASSISTENTE (GLOBAL) -->
+  <div class="modal fade" id="modalEnsinarTermo" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <form class="modal-content border-0 shadow" id="formEnsinarTermo">
+        <div class="modal-header">
+          <h5 class="modal-title font-display h6 mb-0">
+            <i class="ph-fill ph-brain text-success"></i> Ensinar palavras-chave ao Assistente
+          </h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body" id="ensinarBody">
+          <p class="small text-secondary mb-3">
+            Esse aprendizado é salvo <strong>globalmente</strong> e passa a funcionar para qualquer usuário do Stockly.
+          </p>
+          <div class="mb-3">
+            <label class="form-label small fw-medium" for="ensinarOrigem">Palavras-chave / Apelidos</label>
+            <input type="text" id="ensinarOrigem" class="form-control" required
+              placeholder="Ex: pizza g, cx grande, gde">
+            <div class="form-text small">
+              Separe várias palavras-chave por vírgula para ensinar todas de uma vez.
+            </div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-medium" for="ensinarTipo">Tipo</label>
+            <select id="ensinarTipo" class="form-select" required></select>
+          </div>
+          <div>
+            <label class="form-label small fw-medium" for="ensinarDestino">Significado oficial no Stockly</label>
+            <input type="text" id="ensinarDestino" class="form-control" list="ensinarDestinoList" required
+              autocomplete="off" placeholder="Ex: Grande, Klabin, 945 x 515">
+            <datalist id="ensinarDestinoList"></datalist>
+            <div class="form-text small">
+              Escolha um item sugerido da base ou digite uma combinação (ex.: <em>Bolo Branco</em>).
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer border-0">
+          <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-stockly btn-sm">Salvar Aprendizado</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL ENSINAR RELAÇÃO CHAPA -> CAIXAS -->
+  <div class="modal fade" id="modalEnsinarChapa" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <form class="modal-content border-0 shadow" id="formEnsinarChapa">
+        <div class="modal-header">
+          <h5 class="modal-title font-display h6 mb-0">
+            <i class="ph-fill ph-cube text-success"></i> Ensinar caixas da chapa
+          </h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body" id="ensinarChapaBody">
+          <p class="small text-secondary mb-3">
+            Informe quais modelos de caixa são produzidos com essa chapa. Esse conhecimento fica salvo
+            <strong>globalmente</strong> para toda a equipe.
+          </p>
+          <div class="mb-3">
+            <label class="form-label small fw-medium" for="ensinarChapaCodigo">Chapa / Tamanho</label>
+            <input type="text" id="ensinarChapaCodigo" class="form-control" required
+              placeholder="Ex: C1, C2 ou 945 x 515">
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-medium" for="ensinarChapaModelos">Modelos / Referências de caixas</label>
+            <input type="text" id="ensinarChapaModelos" class="form-control" required
+              placeholder="Ex: Pizza 35cm, Pizza 30cm, Bolo M">
+            <div class="form-text small">
+              Separe vários modelos por vírgula para ensinar todos de uma vez.
+            </div>
+          </div>
+          <div>
+            <label class="form-label small fw-medium" for="ensinarChapaObs">Observação (opcional)</label>
+            <input type="text" id="ensinarChapaObs" class="form-control" placeholder="Ex: Corte 2 por chapa / onda B">
+          </div>
+        </div>
+        <div class="modal-footer border-0">
+          <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-stockly btn-sm">Salvar Modelos</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="assets/js/config.js"></script>
+  <script src="assets/js/ui.js"></script>
+  <script src="assets/js/api.js"></script>
+  <script src="assets/js/app.js"></script>
+</body>
+
+</html>
