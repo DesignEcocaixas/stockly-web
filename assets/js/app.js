@@ -22,6 +22,7 @@ window.StocklyApp = (() => {
   let modalAjuste = null;
   let modalRec = null;
   let modalNovoPed = null;
+  let modalDetalhePedido = null;
   let modalForn = null;
   let modalInsumo = null;
   let modalKpi = null;
@@ -203,6 +204,7 @@ window.StocklyApp = (() => {
     modalAjuste = initModal('#modalAjusteEstoque');
     modalRec = initModal('#modalRecebimento');
     modalNovoPed = initModal('#modalNovoPedido');
+    modalDetalhePedido = initModal('#modalDetalhePedido');
     modalForn = initModal('#modalFornecedor');
     modalInsumo = initModal('#modalInsumo');
     modalKpi = initModal('#modalDetalheKpi');
@@ -390,8 +392,8 @@ window.StocklyApp = (() => {
       <tr>
         <td>
           ${item.material && item.material !== 'NA'
-            ? `<span class="badge bg-light text-dark border">${escHtml(item.material)}</span>`
-            : `<span class="text-secondary">${escHtml(item.categoria || '-')}</span>`}
+        ? `<span class="badge bg-light text-dark border">${escHtml(item.material)}</span>`
+        : `<span class="text-secondary">${escHtml(item.categoria || '-')}</span>`}
         </td>
         <td class="fw-semibold">${escHtml(item.medida || '-')}</td>
         <td>${escHtml(item.modelo || '-')}</td>
@@ -400,8 +402,8 @@ window.StocklyApp = (() => {
         <td>${fmtQtd(item.estoque_minimo, item.unidade_estoque)}</td>
         <td>
           ${chapa && item.qtd_chapas !== null && item.qtd_chapas !== undefined
-            ? `<span class="fw-semibold">${Number(item.qtd_chapas).toLocaleString('pt-BR')}</span>`
-            : '<span class="text-secondary">-</span>'}
+        ? `<span class="fw-semibold">${Number(item.qtd_chapas).toLocaleString('pt-BR')}</span>`
+        : '<span class="text-secondary">-</span>'}
         </td>
         <td>${alertaBadge(item.estado_alerta)}</td>
         <td class="text-end">
@@ -799,8 +801,8 @@ window.StocklyApp = (() => {
               <tr>
                 <td>
                   ${item.material && item.material !== 'NA'
-                    ? `<span class="badge bg-light text-dark border">${escHtml(item.material)}</span>`
-                    : `<span class="text-secondary">${escHtml(item.categoria || '-')}</span>`}
+        ? `<span class="badge bg-light text-dark border">${escHtml(item.material)}</span>`
+        : `<span class="text-secondary">${escHtml(item.categoria || '-')}</span>`}
                 </td>
                 <td class="fw-semibold">${escHtml(item.medida || '-')}</td>
                 <td>${escHtml(item.modelo || '-')}</td>
@@ -809,8 +811,8 @@ window.StocklyApp = (() => {
                 <td>${fmtQtd(item.estoque_minimo, item.unidade_estoque)}</td>
                 <td>
                   ${isItemChapa(item) && item.qtd_chapas !== null && item.qtd_chapas !== undefined
-                    ? `<span class="fw-semibold">${Number(item.qtd_chapas).toLocaleString('pt-BR')}</span>`
-                    : '<span class="text-secondary">-</span>'}
+        ? `<span class="fw-semibold">${Number(item.qtd_chapas).toLocaleString('pt-BR')}</span>`
+        : '<span class="text-secondary">-</span>'}
                 </td>
                 <td>${alertaBadge(item.estado_alerta)}</td>
                 <td class="text-end">
@@ -981,8 +983,8 @@ window.StocklyApp = (() => {
         <td>${fmtQtd(item.estoque_minimo, item.unidade_estoque)} <span class="text-secondary fw-normal">${escHtml(item.unidade_estoque || '')}</span></td>
         <td>
           ${item.qtd_sugerida_compra
-            ? `${Number(item.qtd_sugerida_compra).toLocaleString('pt-BR')} <span class="text-secondary">${escHtml(item.unidade_compra || '')}</span>`
-            : '<span class="text-secondary">-</span>'}
+        ? `${Number(item.qtd_sugerida_compra).toLocaleString('pt-BR')} <span class="text-secondary">${escHtml(item.unidade_compra || '')}</span>`
+        : '<span class="text-secondary">-</span>'}
         </td>
         <td>${alertaBadge(item.estado_alerta)}</td>
         <td class="text-end">
@@ -1197,11 +1199,11 @@ window.StocklyApp = (() => {
             </button>
           </li>
           ${itensPag.map(item => item === '...'
-            ? `<li class="page-item disabled"><span class="page-link">…</span></li>`
-            : `<li class="page-item ${item === comprasPaginaAtual ? 'active' : ''}">
+      ? `<li class="page-item disabled"><span class="page-link">…</span></li>`
+      : `<li class="page-item ${item === comprasPaginaAtual ? 'active' : ''}">
                 <button type="button" class="page-link" onclick="StocklyApp.irParaPaginaCompras(${item})">${item}</button>
               </li>`
-          ).join('')}
+    ).join('')}
           <li class="page-item ${comprasPaginaAtual === totalPaginas ? 'disabled' : ''}">
             <button type="button" class="page-link" onclick="StocklyApp.irParaPaginaCompras(${comprasPaginaAtual + 1})" aria-label="Próxima">
               <i class="ph ph-caret-right"></i>
@@ -1232,92 +1234,60 @@ window.StocklyApp = (() => {
       const codigo = p.codigo_pedido || '#' + p.id;
       const itens = p.itens || [];
       const cancelado = p.status === 'CANCELADO';
-      const podeCancelar = p.status === 'ABERTO' || p.status === 'PARCIAL';
-      const atrasado = podeCancelar && p.previsao_entrega && p.previsao_entrega.slice(0, 10) < hoje;
+      const emAberto = p.status === 'ABERTO' || p.status === 'PARCIAL';
+      const atrasado = emAberto && p.previsao_entrega && p.previsao_entrega.slice(0, 10) < hoje;
 
-      const itemUnico = itens.length === 1 ? itens[0] : null;
-      const entradaUnicaDisponivel = itemUnico && !cancelado && !['ENTREGUE', 'SEM_SALDO', 'CANCELADO'].includes(itemUnico.status_item);
-      const descUnico = itemUnico ? `${itemUnico.medida || ''} ${itemUnico.modelo}`.trim() : '';
+      const totalPedida = itens.reduce((acc, it) => acc + Number(it.qtd_pedida || 0), 0);
+      const totalRecebida = itens.reduce((acc, it) => acc + Number(it.qtd_recebida || 0), 0);
+      const pctRecebido = p.status === 'CONCLUIDO'
+        ? 100
+        : (totalPedida > 0 ? Math.min(100, Math.round((totalRecebida / totalPedida) * 100)) : 0);
+
+      const qtdItensLabel = `${itens.length} ${itens.length === 1 ? 'item' : 'itens'}`;
+      const prevFmt = p.previsao_entrega ? fmtDataBR(p.previsao_entrega) : 'A definir';
 
       return `
         <div class="col-12 col-md-6 col-xl-4">
-          <div class="stk-compra-card h-100 d-flex flex-column ${cancelado ? 'is-canceled' : ''}">
-            <div class="stk-compra-header">
-              <div class="d-flex flex-wrap align-items-center gap-2 min-w-0">
-                <span class="stk-compra-code">${codigo}</span>
-                <span class="fw-semibold text-dark small">${escHtml(p.fornecedor)}</span>
-                <span class="badge bg-white text-secondary border fw-normal">${escHtml(p.categoria)}</span>
-                ${atrasado ? '<span class="badge bg-danger-subtle text-danger fw-medium">Atrasado</span>' : ''}
-              </div>
+          <div class="stk-compra-card is-clickable d-flex flex-column ${cancelado ? 'is-canceled' : ''}"
+            role="button"
+            tabindex="0"
+            onclick="StocklyApp.abrirDetalhePedido(${p.id})"
+            onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();StocklyApp.abrirDetalhePedido(${p.id});}"
+            title="Clique para ver todas as informações do pedido ${escAttr(codigo)}">
 
-              <div class="stk-compra-actions">
-                ${entradaUnicaDisponivel ? `
-                  <button class="btn btn-sm btn-outline-success py-0 px-2 d-inline-flex align-items-center gap-1"
-                    onclick="StocklyApp.abrirRecebimento(${itemUnico.id}, '${escAttr(descUnico)}', '${escAttr(p.unidade_compra)}', '${escAttr(p.unidade_estoque)}', ${itemUnico.qtd_pedida}, ${itemUnico.qtd_recebida})">
-                    <i class="ph ph-package"></i> Dar Entrada
-                  </button>
-                ` : ''}
-                ${!cancelado ? `
-                  <button class="btn btn-sm btn-outline-primary py-0 px-2 d-inline-flex align-items-center gap-1"
-                    onclick="StocklyApp.abrirModalEnvioPorId(${p.id})"
-                    title="Enviar mensagem ao fornecedor">
-                    <i class="ph ph-paper-plane-tilt"></i>
-                  </button>
-                ` : ''}
-                ${podeCancelar ? `
-                  <button class="btn btn-sm btn-outline-warning py-0 px-2 d-inline-flex align-items-center gap-1"
-                    onclick="StocklyApp.cancelarPedido(${p.id}, '${escAttr(codigo)}')"
-                    title="Cancelar compra">
-                    <i class="ph ph-prohibit"></i> Cancelar
-                  </button>
-                ` : ''}
-                <button class="btn btn-sm btn-outline-danger py-0 px-2 d-inline-flex align-items-center"
-                  onclick="StocklyApp.excluirPedido(${p.id}, '${escAttr(codigo)}')"
-                  title="Excluir registro de compra">
-                  <i class="ph ph-trash"></i>
-                </button>
+            <div class="stk-compra-header">
+              <div class="d-flex align-items-center gap-2 min-w-0">
+                <span class="stk-compra-code">${escHtml(codigo)}</span>
+                <span class="badge bg-white text-secondary border fw-normal text-truncate">${escHtml(p.categoria)}</span>
+              </div>
+              <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                ${atrasado ? '<span class="badge bg-danger-subtle text-danger fw-medium">Atrasado</span>' : ''}
+                ${statusPedidoBadge(p.status)}
               </div>
             </div>
 
-            <div class="stk-compra-body flex-grow-1">
-              <div class="stk-compra-itens">
-                ${itens.map(it => {
-                  const desc = `${it.medida || ''} ${it.modelo}`.trim();
-                  const bloqueado = cancelado || ['ENTREGUE', 'SEM_SALDO', 'CANCELADO'].includes(it.status_item);
-                  const pedidaFmt = Number(it.qtd_pedida).toLocaleString('pt-BR');
-                  const recebidaFmt = Number(it.qtd_recebida).toLocaleString('pt-BR');
-                  const restante = Math.max(0, Number(it.qtd_pedida) - Number(it.qtd_recebida));
-
-                  return `
-                    <div class="stk-compra-item">
-                      <div class="fw-semibold text-dark">
-                        ${it.medida ? `${escHtml(it.medida)} — ` : ''}${escHtml(it.modelo)}
-                        ${it.material !== 'NA' ? `<span class="badge bg-light text-dark border ms-1 fw-normal">${escHtml(it.material)}</span>` : ''}
-                      </div>
-
-                      <div class="stk-compra-qtd">
-                        <span>
-                          Rec. <strong class="text-dark">${recebidaFmt}</strong> / <strong class="text-dark">${pedidaFmt}</strong> ${escHtml(p.unidade_compra)}
-                          ${restante > 0 && !bloqueado ? `<span class="ms-1 text-secondary">(faltam ${restante.toLocaleString('pt-BR')})</span>` : ''}
-                        </span>
-                        ${!itemUnico && !bloqueado ? `
-                          <button class="btn btn-sm btn-outline-success py-0 px-2 d-inline-flex align-items-center gap-1"
-                            onclick="StocklyApp.abrirRecebimento(${it.id}, '${escAttr(desc)}', '${escAttr(p.unidade_compra)}', '${escAttr(p.unidade_estoque)}', ${it.qtd_pedida}, ${it.qtd_recebida})">
-                            <i class="ph ph-package"></i> Entrada
-                          </button>
-                        ` : ''}
-                      </div>
-                    </div>
-                  `;
-                }).join('')}
+            <div class="stk-compra-body stk-compra-resumo flex-grow-1">
+              <div class="d-flex justify-content-between align-items-center gap-2">
+                <div class="stk-compra-forn" title="${escAttr(p.fornecedor)}">${escHtml(p.fornecedor)}</div>
+                <span class="stk-compra-open-hint d-inline-flex align-items-center gap-1 flex-shrink-0">
+                  Detalhes <i class="ph-bold ph-arrow-right"></i>
+                </span>
               </div>
 
-              ${p.observacao ? `
-                <div class="stk-compra-obs d-flex align-items-center gap-1">
-                  <i class="ph ph-note text-secondary"></i>
-                  <span>${escHtml(p.observacao)}</span>
+              <div class="stk-compra-meta-grid">
+                <div><i class="ph ph-package me-1"></i><strong>${qtdItensLabel}</strong></div>
+                <div class="text-end">
+                  Rec. <strong>${totalRecebida.toLocaleString('pt-BR')}</strong> / ${totalPedida.toLocaleString('pt-BR')} ${escHtml(p.unidade_compra || '')}
                 </div>
-              ` : ''}
+                <div><i class="ph ph-calendar-blank me-1"></i>Ped.: <strong>${fmtDataBR(p.data_pedido) || '-'}</strong></div>
+                <div class="text-end ${atrasado ? 'text-danger fw-semibold' : ''}">
+                  Prev.: <strong>${prevFmt}</strong>
+                </div>
+              </div>
+
+              <div class="stk-compra-progress-track" title="Recebimento: ${pctRecebido}%">
+                <div class="stk-compra-progress-fill ${cancelado ? 'is-canceled' : ''}" style="width:${pctRecebido}%"></div>
+              </div>
             </div>
 
             <div class="stk-compra-footer mt-auto">
@@ -1347,6 +1317,166 @@ window.StocklyApp = (() => {
     } finally {
       StocklyUI.setLoading('#comprasCard', false);
     }
+  }
+
+  function statusItemPedidoBadge(statusItem) {
+    const map = {
+      PENDENTE: { cls: 'bg-warning-subtle text-warning-emphasis', lbl: 'Pendente' },
+      PARCIAL: { cls: 'bg-info-subtle text-info-emphasis', lbl: 'Parcial' },
+      ENTREGUE: { cls: 'bg-success-subtle text-success', lbl: 'Entregue' },
+      SEM_SALDO: { cls: 'bg-secondary-subtle text-secondary', lbl: 'Sem Saldo' },
+      CANCELADO: { cls: 'bg-danger-subtle text-danger', lbl: 'Cancelado' }
+    };
+    const cfg = map[statusItem] || { cls: 'bg-light text-dark border', lbl: statusItem || '-' };
+    return `<span class="badge ${cfg.cls}">${cfg.lbl}</span>`;
+  }
+
+  function abrirDetalhePedido(pedidoId) {
+    const p = comprasCache.find(x => x.id === pedidoId);
+    if (!p || !modalDetalhePedido) return;
+
+    const codigo = p.codigo_pedido || '#' + p.id;
+    const itens = p.itens || [];
+    const cancelado = p.status === 'CANCELADO';
+    const podeCancelar = p.status === 'ABERTO' || p.status === 'PARCIAL';
+    const hoje = new Date().toISOString().slice(0, 10);
+    const atrasado = podeCancelar && p.previsao_entrega && p.previsao_entrega.slice(0, 10) < hoje;
+
+    const totalPedida = itens.reduce((acc, it) => acc + Number(it.qtd_pedida || 0), 0);
+    const totalRecebida = itens.reduce((acc, it) => acc + Number(it.qtd_recebida || 0), 0);
+    const pct = p.status === 'CONCLUIDO'
+      ? 100
+      : (totalPedida > 0 ? Math.min(100, Math.round((totalRecebida / totalPedida) * 100)) : 0);
+
+    document.getElementById('detPedCodigo').textContent = `Pedido ${codigo}`;
+    document.getElementById('detPedStatus').innerHTML = statusPedidoBadge(p.status);
+    document.getElementById('detPedAtraso').classList.toggle('d-none', !atrasado);
+    document.getElementById('detPedSubtitulo').textContent = `${p.fornecedor} • ${p.categoria}`;
+
+    document.getElementById('detPedStepper').innerHTML = renderStepperCompra(p);
+
+    document.getElementById('detPedResumo').innerHTML = `
+      <div class="col-6 col-md-3">
+        <div class="p-2 rounded-3 border bg-white h-100">
+          <div class="text-secondary" style="font-size:0.72rem;">Data do Pedido</div>
+          <div class="fw-semibold small">${fmtDataBR(p.data_pedido) || '-'}</div>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="p-2 rounded-3 border bg-white h-100">
+          <div class="text-secondary" style="font-size:0.72rem;">Previsão de Entrega</div>
+          <div class="fw-semibold small ${atrasado ? 'text-danger' : ''}">
+            ${fmtDataBR(p.previsao_entrega) || 'A definir'}
+          </div>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="p-2 rounded-3 border bg-white h-100">
+          <div class="text-secondary" style="font-size:0.72rem;">Último Recebimento</div>
+          <div class="fw-semibold small">${fmtDataBR(p.data_entrega) || 'Aguardando'}</div>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="p-2 rounded-3 border bg-white h-100">
+          <div class="text-secondary" style="font-size:0.72rem;">Progresso Total</div>
+          <div class="fw-semibold small">
+            ${totalRecebida.toLocaleString('pt-BR')} / ${totalPedida.toLocaleString('pt-BR')} ${escHtml(p.unidade_compra || '')}
+            <span class="text-success">(${pct}%)</span>
+          </div>
+        </div>
+      </div>
+    `;
+
+    const obsWrap = document.getElementById('detPedObsWrap');
+    const obsEl = document.getElementById('detPedObs');
+    if (p.observacao && String(p.observacao).trim()) {
+      obsEl.textContent = p.observacao;
+      obsWrap.classList.remove('d-none');
+    } else {
+      obsWrap.classList.add('d-none');
+    }
+
+    document.getElementById('detPedQtdItens').textContent =
+      `${itens.length} ${itens.length === 1 ? 'item' : 'itens'}`;
+
+    document.getElementById('detPedItens').innerHTML = itens.length ? itens.map(it => {
+      const desc = `${it.medida || ''} ${it.modelo}`.trim();
+      const bloqueado = cancelado || ['ENTREGUE', 'SEM_SALDO', 'CANCELADO'].includes(it.status_item);
+      const pedida = Number(it.qtd_pedida || 0);
+      const recebida = Number(it.qtd_recebida || 0);
+      const restante = Math.max(0, pedida - recebida);
+
+      return `
+        <tr>
+          <td>
+            ${it.material && it.material !== 'NA'
+              ? `<span class="badge bg-light text-dark border">${escHtml(it.material)}</span>`
+              : '<span class="text-secondary">-</span>'}
+          </td>
+          <td>
+            <div class="fw-semibold text-dark">
+              ${it.medida ? `${escHtml(it.medida)} — ` : ''}${escHtml(it.modelo)}
+            </div>
+            ${it.observacao ? `<div class="text-secondary" style="font-size:0.74rem;">${escHtml(it.observacao)}</div>` : ''}
+          </td>
+          <td>${pedida.toLocaleString('pt-BR')} ${escHtml(p.unidade_compra || '')}</td>
+          <td class="fw-semibold">${recebida.toLocaleString('pt-BR')} ${escHtml(p.unidade_compra || '')}</td>
+          <td class="${restante > 0 && !bloqueado ? 'fw-semibold text-warning-emphasis' : 'text-secondary'}">
+            ${restante.toLocaleString('pt-BR')} ${escHtml(p.unidade_compra || '')}
+          </td>
+          <td>${statusItemPedidoBadge(it.status_item)}</td>
+          <td class="text-end text-nowrap">
+            ${!bloqueado ? `
+              <button type="button" class="btn btn-sm btn-outline-success py-0 px-2 d-inline-flex align-items-center gap-1"
+                onclick="StocklyApp.abrirRecebimentoDoDetalhePedido(${it.id}, '${escAttr(desc)}', '${escAttr(p.unidade_compra)}', '${escAttr(p.unidade_estoque)}', ${pedida}, ${recebida})">
+                <i class="ph ph-package"></i> Dar Entrada
+              </button>
+            ` : '<span class="text-secondary">—</span>'}
+          </td>
+        </tr>
+      `;
+    }).join('') : `<tr><td colspan="7" class="text-center text-secondary py-3">Nenhum item neste pedido.</td></tr>`;
+
+    document.getElementById('detPedAcoesEsquerda').innerHTML = `
+      ${!cancelado ? `
+        <button type="button" class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1"
+          onclick="StocklyApp.enviarDoDetalhePedido(${p.id})">
+          <i class="ph ph-paper-plane-tilt"></i> Enviar ao Fornecedor
+        </button>
+      ` : ''}
+      ${podeCancelar ? `
+        <button type="button" class="btn btn-outline-warning btn-sm d-inline-flex align-items-center gap-1"
+          onclick="StocklyApp.cancelarDoDetalhePedido(${p.id}, '${escAttr(codigo)}')">
+          <i class="ph ph-prohibit"></i> Cancelar Pedido
+        </button>
+      ` : ''}
+      <button type="button" class="btn btn-outline-danger btn-sm d-inline-flex align-items-center gap-1"
+        onclick="StocklyApp.excluirDoDetalhePedido(${p.id}, '${escAttr(codigo)}')">
+        <i class="ph ph-trash"></i> Excluir
+      </button>
+    `;
+
+    modalDetalhePedido.show();
+  }
+
+  function abrirRecebimentoDoDetalhePedido(itemId, desc, unCompra, unEstoque, pedida, recebida) {
+    modalDetalhePedido?.hide();
+    abrirRecebimento(itemId, desc, unCompra, unEstoque, pedida, recebida);
+  }
+
+  function enviarDoDetalhePedido(pedidoId) {
+    modalDetalhePedido?.hide();
+    abrirModalEnvioPorId(pedidoId);
+  }
+
+  function cancelarDoDetalhePedido(id, codigo) {
+    modalDetalhePedido?.hide();
+    cancelarPedido(id, codigo);
+  }
+
+  function excluirDoDetalhePedido(id, codigo) {
+    modalDetalhePedido?.hide();
+    excluirPedido(id, codigo);
   }
 
   async function cancelarPedido(id, codigo) {
@@ -2923,6 +3053,11 @@ window.StocklyApp = (() => {
     loadCompras,
     irParaPaginaCompras,
     limparFiltrosCompras,
+    abrirDetalhePedido,
+    abrirRecebimentoDoDetalhePedido,
+    enviarDoDetalhePedido,
+    cancelarDoDetalhePedido,
+    excluirDoDetalhePedido,
     loadSuprimentos,
     loadMovimentacoes,
     abrirAjuste,

@@ -1090,6 +1090,71 @@
     </div>
   </div>
 
+  <!-- MODAL: DETALHES COMPLETOS DO PEDIDO DE COMPRA -->
+  <div class="modal fade" id="modalDetalhePedido" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content border-0 shadow">
+        <div class="modal-header">
+          <div class="min-w-0">
+            <div class="d-flex flex-wrap align-items-center gap-2">
+              <h5 class="modal-title font-display h6 mb-0" id="detPedCodigo">Pedido</h5>
+              <span id="detPedStatus"></span>
+              <span id="detPedAtraso" class="badge bg-danger-subtle text-danger d-none">Atrasado</span>
+            </div>
+            <div class="small text-secondary mt-1" id="detPedSubtitulo"></div>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+
+        <div class="modal-body" id="detPedBody">
+          <!-- Stepper de acompanhamento -->
+          <div class="p-3 rounded-3 bg-light border mb-3" id="detPedStepper"></div>
+
+          <!-- Resumo de datas e progresso -->
+          <div class="row g-2 mb-3" id="detPedResumo"></div>
+
+          <!-- Observação do pedido -->
+          <div class="alert alert-light border small d-flex align-items-start gap-2 mb-3 d-none" id="detPedObsWrap">
+            <i class="ph ph-note fs-5 text-secondary mt-1"></i>
+            <div>
+              <div class="fw-semibold text-dark">Observações</div>
+              <div class="text-secondary" id="detPedObs"></div>
+            </div>
+          </div>
+
+          <!-- Tabela completa de itens -->
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <h6 class="small fw-semibold text-uppercase text-secondary mb-0">Itens do Pedido</h6>
+            <span class="badge bg-light text-dark border" id="detPedQtdItens">0 itens</span>
+          </div>
+          <div class="table-responsive border rounded-3">
+            <table class="table table-hover align-middle mb-0 small">
+              <thead class="table-light">
+                <tr>
+                  <th>Material</th>
+                  <th>Medida / Modelo</th>
+                  <th>Pedido</th>
+                  <th>Recebido</th>
+                  <th>Falta</th>
+                  <th>Status</th>
+                  <th class="text-end">Ação</th>
+                </tr>
+              </thead>
+              <tbody id="detPedItens"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="modal-footer border-0 d-flex flex-wrap justify-content-between gap-2">
+          <div class="d-flex flex-wrap gap-2" id="detPedAcoesEsquerda"></div>
+          <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Fechar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script src="assets/js/config.js"></script>
   <script src="assets/js/ui.js"></script>

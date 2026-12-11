@@ -1361,6 +1361,86 @@ h1, h2, h3, h4, h5, .font-display {
   background: #eff6ff;
 }
 
+/* ===== VIEW COMPRAS: CARDS PADRONIZADOS E CLICÁVEIS ===== */
+.stk-compra-card.is-clickable {
+  min-height: 226px;
+  height: 100%;
+  cursor: pointer;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+
+.stk-compra-card.is-clickable:hover,
+.stk-compra-card.is-clickable:focus-visible {
+  transform: translateY(-2px);
+  border-color: #10b981;
+  box-shadow: 0 10px 24px rgba(11, 37, 69, 0.08);
+  outline: none;
+}
+
+.stk-compra-card.is-clickable.is-canceled:hover {
+  border-color: #cbd5e1;
+}
+
+.stk-compra-resumo {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.stk-compra-forn {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: #0b2545;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stk-compra-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 10px;
+  font-size: 0.76rem;
+  color: #64748b;
+}
+
+.stk-compra-meta-grid strong {
+  color: #0f172a;
+}
+
+.stk-compra-progress-track {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  overflow: hidden;
+}
+
+.stk-compra-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: #10b981;
+  transition: width 0.25s ease;
+}
+
+.stk-compra-progress-fill.is-canceled {
+  background: #94a3b8;
+}
+
+.stk-compra-card.is-clickable .stk-compra-open-hint {
+  font-size: 0.72rem;
+  color: #10b981;
+  font-weight: 500;
+  opacity: 0.85;
+  transition: transform 0.16s ease, opacity 0.16s ease;
+}
+
+.stk-compra-card.is-clickable:hover .stk-compra-open-hint {
+  opacity: 1;
+  transform: translateX(2px);
+}
+
 @keyframes stk-step-fade {
   0%   { opacity: 1; }
   100% { opacity: 0.2; }
