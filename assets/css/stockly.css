@@ -1249,6 +1249,118 @@ h1, h2, h3, h4, h5, .font-display {
   border-color: var(--stk-teal);
 }
 
+/* ===== CHAT LEILA: ANIMAÇÃO DE ENTRADA + DIGITANDO (ESTILO DIRECT) ===== */
+.stk-msg {
+  animation: stkMsgIn 0.22s ease-out both;
+}
+
+@keyframes stkMsgIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.stk-msg.bot.stk-typing {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: fit-content;
+  min-height: 36px;
+  padding: 10px 14px !important;
+  border-radius: 18px 18px 18px 6px;
+}
+
+.stk-typing-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.stk-typing-dots span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #64748b;
+  opacity: 0.45;
+  animation: stkTypingWave 1.25s infinite ease-in-out;
+}
+
+.stk-typing-dots span:nth-child(2) {
+  animation-delay: 0.16s;
+}
+
+.stk-typing-dots span:nth-child(3) {
+  animation-delay: 0.32s;
+}
+
+@keyframes stkTypingWave {
+  0%, 60%, 100% {
+    transform: translateY(0) scale(0.92);
+    opacity: 0.4;
+  }
+  30% {
+    transform: translateY(-4px) scale(1.08);
+    opacity: 1;
+  }
+}
+
+/* ===== BOTÃO DE INTERROGAÇÃO (ENSINO/VALIDAÇÃO) EM CADA RESPOSTA DA LEILA ===== */
+.stk-msg.bot {
+  position: relative;
+}
+
+.stk-msg.bot.has-feedback {
+  padding-right: 34px;
+}
+
+.stk-msg-help-btn {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #64748b;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.78rem;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0.72;
+  transition: all 0.18s ease;
+}
+
+.stk-msg-help-btn:hover {
+  opacity: 1;
+  color: #0b2545;
+  border-color: #10b981;
+  background: #ecfdf5;
+  transform: scale(1.08);
+}
+
+.stk-msg-help-btn.is-approved {
+  opacity: 1;
+  color: #059669;
+  border-color: #a7f3d0;
+  background: #ecfdf5;
+}
+
+.stk-msg-help-btn.is-corrected {
+  opacity: 1;
+  color: #2563eb;
+  border-color: #bfdbfe;
+  background: #eff6ff;
+}
+
 @keyframes stk-step-fade {
   0%   { opacity: 1; }
   100% { opacity: 0.2; }

@@ -125,13 +125,15 @@
             <table class="table table-hover align-middle mb-0 small">
               <thead class="table-light">
                 <tr>
-                  <th>Categoria</th>
-                  <th>Medida / Modelo</th>
+                  <th>Material</th>
+                  <th>Medida</th>
+                  <th>Tamanho</th>
                   <th>Fornecedor</th>
-                  <th>Saldo</th>
-                  <th>Mínimo</th>
+                  <th>Saldo(Pallet)</th>
+                  <th>Mínimo(Pallet)</th>
+                  <th>Chapas</th>
                   <th>Status</th>
-                  <th class="text-end">Ação</th>
+                  <th class="text-end">Editar</th>
                 </tr>
               </thead>
               <tbody id="tbAlertas"></tbody>
@@ -147,8 +149,7 @@
             <h2 class="h4 mb-0">Controle de Estoque</h2>
             <p class="small text-secondary mb-0">Ajuste saldos e acompanhe o semáforo automático por insumo.</p>
           </div>
-          <div class="d-flex gap-2">
-            <select id="filtroCategoria" class="form-select form-select-sm" style="width:auto;"></select>
+          <div class="d-flex flex-wrap gap-2">
             <select id="filtroQualidade" class="form-select form-select-sm" style="width:auto;">
               <option value="">Todos os Materiais</option>
               <option value="PARDO">Pardo</option>
@@ -160,24 +161,29 @@
               <option value="COMPRAR">Comprar</option>
               <option value="OK">OK</option>
             </select>
-            <input type="search" id="filtroBusca" class="form-control form-control-sm"
-              placeholder="Buscar medida, modelo ou chapa...">
+            <input type="search" id="filtroBusca" class="form-control form-control-sm" style="min-width:220px;"
+              placeholder="Buscar medida, tamanho ou fornecedor...">
           </div>
+        </div>
+
+        <!-- NAV PILLS: ALTERNAR ENTRE INSUMOS -->
+        <div class="mb-3">
+          <ul class="nav nav-pills flex-wrap gap-2" id="estoqueCategoriaPills"></ul>
         </div>
 
         <div class="stk-card p-3" id="estoqueCard">
           <div class="table-responsive">
             <table class="table table-hover align-middle mb-0 small">
-              <thead class="table-light">
+              <thead class="table-light" id="theadEstoque">
                 <tr>
                   <th>Material</th>
                   <th>Medida</th>
                   <th>Tamanho</th>
                   <th>Fornecedor</th>
-                  <th>Saldo</th>
-                  <th>Mínimo</th>
+                  <th>Saldo (pallet)</th>
+                  <th>Mínimo (pallet)</th>
+                  <th>Chapas</th>
                   <th>Status</th>
-                  <th>Sug. Compra</th>
                   <th class="text-end">Editar</th>
                 </tr>
               </thead>
@@ -187,7 +193,7 @@
         </div>
       </section>
 
-      <!-- VIEW: COMPRAS -->
+     <!-- VIEW: COMPRAS -->
       <section id="view-compras" class="stk-view d-none">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
           <div>
@@ -201,8 +207,43 @@
           </button>
         </div>
 
-        <div class="stk-card p-3" id="comprasCard">
-          <div id="listaCompras" class="d-flex flex-column gap-3"></div>
+        <!-- BARRA DE FILTROS -->
+        <div class="stk-card p-3 mb-3">
+          <div class="row g-2 align-items-end">
+            <div class="col-12 col-sm-6 col-lg-3">
+              <label class="form-label small fw-medium text-secondary mb-1" for="filtroCompraCategoria">Matéria-prima</label>
+              <select id="filtroCompraCategoria" class="form-select form-select-sm">
+                <option value="">Todas as matérias-primas</option>
+              </select>
+            </div>
+            <div class="col-12 col-sm-6 col-lg-3">
+              <label class="form-label small fw-medium text-secondary mb-1" for="filtroCompraFornecedor">Fornecedor</label>
+              <select id="filtroCompraFornecedor" class="form-select form-select-sm">
+                <option value="">Todos os fornecedores</option>
+              </select>
+            </div>
+            <div class="col-6 col-sm-4 col-lg-2">
+              <label class="form-label small fw-medium text-secondary mb-1" for="filtroCompraDataDe">Data de</label>
+              <input type="date" id="filtroCompraDataDe" class="form-control form-control-sm">
+            </div>
+            <div class="col-6 col-sm-4 col-lg-2">
+              <label class="form-label small fw-medium text-secondary mb-1" for="filtroCompraDataAte">Data até</label>
+              <input type="date" id="filtroCompraDataAte" class="form-control form-control-sm">
+            </div>
+            <div class="col-12 col-sm-4 col-lg-2 d-flex justify-content-lg-end">
+              <button type="button" id="btnLimparFiltrosCompra"
+                class="btn btn-outline-secondary btn-sm w-100 d-inline-flex align-items-center justify-content-center gap-1"
+                onclick="StocklyApp.limparFiltrosCompras()">
+                <i class="ph ph-funnel-x"></i> Limpar filtros
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- GRID 3x3 + PAGINAÇÃO -->
+        <div id="comprasCard">
+          <div id="listaCompras" class="row g-3"></div>
+          <div id="paginacaoCompras" class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3"></div>
         </div>
       </section>
 
@@ -338,11 +379,15 @@
               <input type="number" step="0.01" id="ajusteSaldo" class="form-control" required>
             </div>
             <div class="col-6">
-              <label class="form-label small fw-medium">Estoque Mínimo</label>
+              <label class="form-label small fw-medium">Estoque Mínimo (<span id="ajusteUnidadeMin">un</span>)</label>
               <input type="number" step="0.01" id="ajusteMinimo" class="form-control" required>
             </div>
+            <div class="col-12 d-none" id="ajusteChapasWrap">
+              <label class="form-label small fw-medium" for="ajusteChapas">Quantidade de Chapas em Estoque</label>
+              <input type="number" step="1" min="0" id="ajusteChapas" class="form-control" placeholder="Ex: 12500">
+            </div>
             <div class="col-6">
-              <label class="form-label small fw-medium">Qtd. Sugerida de Compra</label>
+              <label class="form-label small fw-medium">Qtd. Sugerida (<span id="ajusteUnidadeCompra">un</span>)</label>
               <input type="number" step="1" id="ajusteSugestao" class="form-control">
             </div>
             <div class="col-6">
@@ -388,16 +433,17 @@
               <input type="number" step="0.01" id="recQtdEntregue" class="form-control" required>
             </div>
             <div class="col-6">
-              <label class="form-label small fw-medium">Entrada no Estoque (<span
-                  id="recUnEstoque">pallets</span>)</label>
-              <input type="number" step="0.01" id="recEntradaManual" class="form-control"
-                placeholder="Informe manualmente">
+              <label class="form-label small fw-medium">Entrada no Estoque (<span id="recUnEstoque">pallets</span>)</label>
+              <input type="number" step="0.01" id="recEntradaManual" class="form-control" placeholder="Informe manualmente">
+            </div>
+            <div class="col-12">
+              <label class="form-label small fw-medium" for="recObs">Observação</label>
+              <textarea id="recObs" class="form-control" rows="2" placeholder="Opcional (ex.: entrega parcial, avaria, conferência...)"></textarea>
             </div>
             <div class="col-12">
               <div class="form-check">
                 <input class="form-check-input" type="checkbox" id="recSemSaldo">
-                <label class="form-check-label small" for="recSemSaldo">Encerrar item como <strong>Sem Saldo</strong> no
-                  fornecedor</label>
+                <label class="form-check-label small" for="recSemSaldo">Encerrar item como <strong>Sem Saldo</strong> no fornecedor</label>
               </div>
             </div>
           </div>
@@ -882,6 +928,163 @@
         <div class="modal-footer border-0">
           <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Cancelar</button>
           <button type="submit" class="btn btn-stockly btn-sm">Salvar Modelos</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL DINÂMICO DE ENSINO / AVALIAÇÃO DA LEILA -->
+  <div class="modal fade" id="modalFeedbackLeila" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <form class="modal-content border-0 shadow" id="formFeedbackLeila">
+        <div class="modal-header">
+          <h5 class="modal-title font-display h6 mb-0 d-flex align-items-center gap-2">
+            <i class="ph-fill ph-sparkle text-success"></i> Ensinar & Validar Leila
+          </h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+
+        <div class="modal-body" id="fbLeilaBody">
+          <input type="hidden" id="fbMsgId">
+          <input type="hidden" id="fbChatLogId">
+          <input type="hidden" id="fbIntencao">
+
+          <!-- Resumo da interação -->
+          <div class="p-2 rounded-3 bg-light border mb-3 small">
+            <div class="text-secondary mb-1">
+              <strong class="text-dark">Pergunta:</strong> <span id="fbResumoPergunta"></span>
+            </div>
+            <div class="text-secondary text-truncate" id="fbResumoRespostaWrap">
+              <strong class="text-dark">Resposta da Leila:</strong> <span id="fbResumoResposta"></span>
+            </div>
+          </div>
+
+          <!-- Escolha dinâmica: Aprovar vs Corrigir -->
+          <div class="row g-2 mb-3">
+            <div class="col-6">
+              <input type="radio" class="btn-check" name="fbModo" id="fbModoAprovar" value="APROVADA" checked>
+              <label class="btn btn-outline-success btn-sm w-100 py-2 d-flex align-items-center justify-content-center gap-1"
+                for="fbModoAprovar">
+                <i class="ph-fill ph-check-circle"></i> Resposta Certa
+              </label>
+            </div>
+            <div class="col-6">
+              <input type="radio" class="btn-check" name="fbModo" id="fbModoCorrigir" value="CORRIGIDA">
+              <label class="btn btn-outline-warning btn-sm w-100 py-2 d-flex align-items-center justify-content-center gap-1"
+                for="fbModoCorrigir">
+                <i class="ph-fill ph-pencil-simple"></i> Corrigir / Ensinar
+              </label>
+            </div>
+          </div>
+
+          <!-- Bloco Aprovação -->
+          <div id="fbBlocoAprovar" class="small text-secondary p-2 rounded-3 bg-success-subtle text-success-emphasis">
+            <i class="ph-fill ph-thumbs-up"></i>
+            Ao confirmar, a Leila reforça esse padrão como confiável para toda a equipe.
+          </div>
+
+          <!-- Bloco Correção Dinâmica -->
+          <div id="fbBlocoCorrigir" class="d-none">
+            <div class="mb-3">
+              <label class="form-label small fw-medium" for="fbTipoCorrecao">O que você quer corrigir?</label>
+              <select id="fbTipoCorrecao" class="form-select form-select-sm">
+                <option value="RESPOSTA_DIRETA">Corrigir a resposta diretamente (Q&A aprendido)</option>
+                <option value="CHAPA_CAIXAS">Corrigir relação Chapa ↔ Caixa (1x ou 2x)</option>
+                <option value="MEDIDA_CHAPA">Corrigir medida da chapa (mm)</option>
+                <option value="SINONIMO">Ensinar sinônimo / apelido</option>
+              </select>
+            </div>
+
+            <!-- 1. Resposta Direta -->
+            <div class="fb-grupo" data-tipo="RESPOSTA_DIRETA">
+              <div class="mb-2">
+                <label class="form-label small fw-medium" for="fbRespCorreta">Qual deve ser a resposta correta?</label>
+                <textarea id="fbRespCorreta" class="form-control form-control-sm" rows="3"
+                  placeholder="Escreva como a Leila deve responder da próxima vez..."></textarea>
+              </div>
+              <div>
+                <label class="form-label small fw-medium" for="fbPalavrasChave">Outras formas de perguntar (opcional)</label>
+                <input type="text" id="fbPalavrasChave" class="form-control form-control-sm"
+                  placeholder="Separe por vírgula (ex.: prazo entrega, tempo pedido)">
+              </div>
+            </div>
+
+            <!-- 2. Relação Chapa <-> Caixa -->
+            <div class="fb-grupo d-none" data-tipo="CHAPA_CAIXAS">
+              <div class="row g-2">
+                <div class="col-6">
+                  <label class="form-label small fw-medium" for="fbChapaCodigo">Chapa</label>
+                  <input type="text" id="fbChapaCodigo" class="form-control form-control-sm" placeholder="Ex.: N45 CONJUGADA">
+                </div>
+                <div class="col-6">
+                  <label class="form-label small fw-medium" for="fbChapaAcao">Ação</label>
+                  <select id="fbChapaAcao" class="form-select form-select-sm">
+                    <option value="SALVAR">Adicionar / Atualizar</option>
+                    <option value="REMOVER">Remover vínculo errado</option>
+                  </select>
+                </div>
+                <div class="col-12">
+                  <label class="form-label small fw-medium" for="fbCaixaModelo">Modelo(s) de Caixa</label>
+                  <input type="text" id="fbCaixaModelo" class="form-control form-control-sm"
+                    placeholder="Ex.: MALETA GG (separe vários por vírgula)">
+                </div>
+                <div class="col-6" id="fbWrapQtdChapa">
+                  <label class="form-label small fw-medium" for="fbQtdChapasCaixa">Chapas por unidade</label>
+                  <select id="fbQtdChapasCaixa" class="form-select form-select-sm">
+                    <option value="1">1 chapa (1x)</option>
+                    <option value="2">2 chapas (2x)</option>
+                  </select>
+                </div>
+                <div class="col-6" id="fbWrapMedChapa">
+                  <label class="form-label small fw-medium" for="fbChapaMedidaOpc">Medida (opcional)</label>
+                  <input type="text" id="fbChapaMedidaOpc" class="form-control form-control-sm" placeholder="Ex.: 570 x 1060">
+                </div>
+              </div>
+            </div>
+
+            <!-- 3. Medida da Chapa -->
+            <div class="fb-grupo d-none" data-tipo="MEDIDA_CHAPA">
+              <div class="row g-2">
+                <div class="col-6">
+                  <label class="form-label small fw-medium" for="fbMedChapa">Chapa</label>
+                  <input type="text" id="fbMedChapa" class="form-control form-control-sm" placeholder="Ex.: BOLO PP">
+                </div>
+                <div class="col-6">
+                  <label class="form-label small fw-medium" for="fbMedValor">Medida correta (mm)</label>
+                  <input type="text" id="fbMedValor" class="form-control form-control-sm" placeholder="Ex.: 470 x 855">
+                </div>
+              </div>
+            </div>
+
+            <!-- 4. Sinônimo -->
+            <div class="fb-grupo d-none" data-tipo="SINONIMO">
+              <div class="mb-2">
+                <label class="form-label small fw-medium" for="fbSinOrigem">Palavras-chave / Apelidos</label>
+                <input type="text" id="fbSinOrigem" class="form-control form-control-sm" placeholder="Ex.: cx g, pizza grande">
+              </div>
+              <div class="row g-2">
+                <div class="col-5">
+                  <label class="form-label small fw-medium" for="fbSinTipo">Tipo</label>
+                  <select id="fbSinTipo" class="form-select form-select-sm">
+                    <option value="MATERIAL">Material / Modelo</option>
+                    <option value="FORNECEDOR">Fornecedor</option>
+                    <option value="MEDIDA">Medida</option>
+                    <option value="GERAL">Geral</option>
+                  </select>
+                </div>
+                <div class="col-7">
+                  <label class="form-label small fw-medium" for="fbSinDestino">Significado oficial</label>
+                  <input type="text" id="fbSinDestino" class="form-control form-control-sm" list="ensinarDestinoList"
+                    placeholder="Ex.: MALETA GG, Sapelba...">
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer border-0">
+          <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-stockly btn-sm" id="fbBtnSalvar">Confirmar Aprovação</button>
         </div>
       </form>
     </div>

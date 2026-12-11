@@ -6,11 +6,18 @@ window.StocklyApp = (() => {
 
   let meta = { categorias: [], fornecedores: [], insumos: [] };
   let estoqueCache = [];
+  let alertasCache = [];
+  let estoqueCategoriaAtiva = '';
+  let estoqueCategoriaInit = false;
   let comprasCache = [];
+  let comprasPaginaAtual = 1;
+  const COMPRAS_POR_PAGINA = 9;
   let envioImagens = [];
   let kpiModalState = { tipo: null, dados: [] };
   const relatoriosChat = new Map();
   let relatorioSeq = 0;
+  const respostasChatMap = new Map();
+  let respostaChatSeq = 0;
 
   let modalAjuste = null;
   let modalRec = null;
@@ -20,17 +27,22 @@ window.StocklyApp = (() => {
   let modalKpi = null;
   let modalEnsinar = null;
   let modalEnsinarChapa = null;
+  let modalFeedbackLeila = null;
   let modalEnviarPed = null;
   let offcanvasAssist = null;
 
   let assistData = null;
   let assistFiltro = 'COMPRAR_AGORA';
+  let historicoChatCarregado = false;
 
   const escAttr = (str = '') =>
     String(str).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
 
   const escHtml = (str = '') =>
     String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+  const isItemChapa = (item) =>
+    item?.categoria_slug === 'chapas' || String(item?.categoria || '').trim().toLowerCase() === 'chapas';
 
   const ehMultiploMeio = (n) =>
     Number.isFinite(n) && n >= 0 && Math.abs(n * 2 - Math.round(n * 2)) < 1e-6;
@@ -196,6 +208,7 @@ window.StocklyApp = (() => {
     modalKpi = initModal('#modalDetalheKpi');
     modalEnsinar = initModal('#modalEnsinarTermo');
     modalEnsinarChapa = initModal('#modalEnsinarChapa');
+    modalFeedbackLeila = initModal('#modalFeedbackLeila');
     modalEnviarPed = initModal('#modalEnviarPedido');
 
     const offEl = document.querySelector('#offcanvasAssistente');
@@ -218,13 +231,20 @@ window.StocklyApp = (() => {
     });
 
     // Filtros e formulários — Estoque e Compras
-    ['filtroCategoria', 'filtroQualidade', 'filtroAlerta'].forEach(id => {
-      document.getElementById(id).addEventListener('change', loadEstoque);
+    ['filtroQualidade', 'filtroAlerta'].forEach(id => {
+      document.getElementById(id)?.addEventListener('change', loadEstoque);
     });
     document.getElementById('filtroBusca').addEventListener('input', loadEstoque);
     document.getElementById('formAjusteEstoque').addEventListener('submit', salvarAjuste);
     document.getElementById('formRecebimento').addEventListener('submit', salvarRecebimento);
     document.getElementById('formNovoPedido').addEventListener('submit', salvarNovoPedido);
+
+    ['filtroCompraCategoria', 'filtroCompraFornecedor', 'filtroCompraDataDe', 'filtroCompraDataAte'].forEach(id => {
+      document.getElementById(id)?.addEventListener('change', () => {
+        comprasPaginaAtual = 1;
+        renderCompras();
+      });
+    });
 
     document.getElementById('formEnviarPedido')?.addEventListener('submit', enviarMensagemPedido);
     document.getElementById('envioCanalZap')?.addEventListener('change', alternarCanaisEnvio);
@@ -255,6 +275,12 @@ window.StocklyApp = (() => {
     document.getElementById('formEnsinarTermo')?.addEventListener('submit', salvarSinonimo);
     document.getElementById('formEnsinarChapa')?.addEventListener('submit', salvarChapaCaixas);
     document.getElementById('ensinarTipo')?.addEventListener('change', atualizarSugestoesDestino);
+    document.getElementById('formFeedbackLeila')?.addEventListener('submit', salvarFeedbackLeila);
+    document.querySelectorAll('input[name="fbModo"]').forEach(r =>
+      r.addEventListener('change', atualizarModoFeedbackLeila)
+    );
+    document.getElementById('fbTipoCorrecao')?.addEventListener('change', atualizarTipoCorrecaoLeila);
+    document.getElementById('fbChapaAcao')?.addEventListener('change', atualizarTipoCorrecaoLeila);
 
     // Filtros e formulários — Suprimentos
     document.getElementById('formFornecedor').addEventListener('submit', salvarFornecedor);
@@ -316,11 +342,15 @@ window.StocklyApp = (() => {
     try {
       meta = await StocklyAPI.request('/cadastros/meta');
 
-      const catFilter = document.getElementById('filtroCategoria');
-      const prevCat = catFilter.value;
-      catFilter.innerHTML = `<option value="">Todas categorias</option>` +
-        meta.categorias.map(c => `<option value="${c.slug}">${c.nome}</option>`).join('');
-      catFilter.value = prevCat;
+      if (!estoqueCategoriaInit) {
+        const temChapas = meta.categorias.some(c => c.slug === 'chapas');
+        estoqueCategoriaAtiva = temChapas ? 'chapas' : (meta.categorias[0]?.slug || '');
+        estoqueCategoriaInit = true;
+      } else if (estoqueCategoriaAtiva && !meta.categorias.some(c => c.slug === estoqueCategoriaAtiva)) {
+        estoqueCategoriaAtiva = '';
+      }
+      renderEstoquePills();
+      atualizarFiltrosPorCategoriaEstoque();
 
       document.getElementById('pedCategoria').innerHTML =
         `<option value="">Selecione a categoria</option>` +
@@ -330,10 +360,57 @@ window.StocklyApp = (() => {
         `<option value="">Selecione o fornecedor</option>` +
         meta.fornecedores.map(f => `<option value="${f.id}">${f.nome}</option>`).join('');
 
+      const filtroCompCat = document.getElementById('filtroCompraCategoria');
+      if (filtroCompCat) {
+        const prevCat = filtroCompCat.value;
+        filtroCompCat.innerHTML =
+          `<option value="">Todas as matérias-primas</option>` +
+          meta.categorias.map(c => `<option value="${c.id}">${escHtml(c.nome)}</option>`).join('');
+        filtroCompCat.value = prevCat;
+      }
+
+      const filtroCompForn = document.getElementById('filtroCompraFornecedor');
+      if (filtroCompForn) {
+        const prevForn = filtroCompForn.value;
+        filtroCompForn.innerHTML =
+          `<option value="">Todos os fornecedores</option>` +
+          meta.fornecedores.map(f => `<option value="${f.id}">${escHtml(f.nome)}</option>`).join('');
+        filtroCompForn.value = prevForn;
+      }
+
       resetNovoPedidoForm();
     } catch (err) {
       StocklyUI.toast(err.message, 'error');
     }
+  }
+
+  function renderLinhaEstoque(item) {
+    const chapa = isItemChapa(item);
+    return `
+      <tr>
+        <td>
+          ${item.material && item.material !== 'NA'
+            ? `<span class="badge bg-light text-dark border">${escHtml(item.material)}</span>`
+            : `<span class="text-secondary">${escHtml(item.categoria || '-')}</span>`}
+        </td>
+        <td class="fw-semibold">${escHtml(item.medida || '-')}</td>
+        <td>${escHtml(item.modelo || '-')}</td>
+        <td>${escHtml(item.fornecedor || '-')}</td>
+        <td class="fw-semibold">${fmtQtd(item.saldo_atual, item.unidade_estoque)} <span class="text-secondary fw-normal">${escHtml(item.unidade_estoque || '')}</span></td>
+        <td>${fmtQtd(item.estoque_minimo, item.unidade_estoque)}</td>
+        <td>
+          ${chapa && item.qtd_chapas !== null && item.qtd_chapas !== undefined
+            ? `<span class="fw-semibold">${Number(item.qtd_chapas).toLocaleString('pt-BR')}</span>`
+            : '<span class="text-secondary">-</span>'}
+        </td>
+        <td>${alertaBadge(item.estado_alerta)}</td>
+        <td class="text-end">
+          <button class="btn btn-sm btn-light border" onclick="StocklyApp.abrirAjuste(${item.estoque_id})">
+            <i class="ph ph-sliders-horizontal"></i>
+          </button>
+        </td>
+      </tr>
+    `;
   }
 
   // ==================== INÍCIO (DASHBOARD) ====================
@@ -360,27 +437,11 @@ window.StocklyApp = (() => {
         fabBadge.classList.toggle('d-none', totalAlertas === 0);
       }
 
+      alertasCache = data.alertasCriticos || [];
       const tb = document.getElementById('tbAlertas');
-      tb.innerHTML = data.alertasCriticos.length ? data.alertasCriticos.map(item => `
-        <tr>
-          <td>
-            <span class="fw-medium">${item.categoria}</span>
-            ${item.material !== 'NA' ? ` <span class="badge bg-light text-dark border">${item.material}</span>` : ''}
-          </td>
-          <td><strong>${item.medida || ''}</strong> <span class="text-secondary">${item.modelo}</span></td>
-          <td>${item.fornecedor}</td>
-          <td class="fw-semibold">${fmtQtd(item.saldo_atual, item.unidade_estoque)} ${item.unidade_estoque}</td>
-          <td>${fmtQtd(item.estoque_minimo, item.unidade_estoque)}</td>
-          <td>${alertaBadge(item.estado_alerta)}</td>
-          <td class="text-end">
-            <button class="btn btn-sm btn-outline-success" onclick="StocklyApp.abrirAjuste(${item.estoque_id})">
-              <i class="ph ph-pencil-simple"></i>
-            </button>
-          </td>
-        </tr>
-      `).join('') : `<tr><td colspan="7" class="text-center text-secondary py-4">Nenhum insumo em alerta no momento.</td></tr>`;
-
-      estoqueCache = data.alertasCriticos;
+      tb.innerHTML = alertasCache.length
+        ? alertasCache.map(renderLinhaEstoque).join('')
+        : `<tr><td colspan="9" class="text-center text-secondary py-4">Nenhum item em alerta no momento.</td></tr>`;
     } catch (err) {
       StocklyUI.toast(err.message, 'error');
     } finally {
@@ -611,7 +672,7 @@ window.StocklyApp = (() => {
         estoqueCache = rows;
         kpiModalState.dados = rows;
 
-        const qtdChapas = rows.filter(r => r.categoria_slug === 'chapas').length;
+        const qtdChapas = rows.filter(r => isItemChapa(r)).length;
         const qtdOutros = rows.length - qtdChapas;
 
         document.getElementById('kpiModalResumo').innerHTML = `
@@ -722,30 +783,35 @@ window.StocklyApp = (() => {
         <table class="table table-hover align-middle mb-0 small">
           <thead class="table-light">
             <tr>
-              <th>Categoria / Mat.</th>
+              <th>Material</th>
               <th>Medida</th>
-              <th>Modelo</th>
+              <th>Tamanho</th>
               <th>Fornecedor</th>
-              <th>Saldo</th>
-              <th>Mínimo</th>
-              <th>Sug. Compra</th>
+              <th>Saldo(Pallet)</th>
+              <th>Mínimo(Pallet)</th>
+              <th>Chapas</th>
               <th>Status</th>
-              <th class="text-end">Ajustar</th>
+              <th class="text-end">Editar</th>
             </tr>
           </thead>
           <tbody>
             ${filtrados.map(item => `
               <tr>
                 <td>
-                  <span class="fw-medium">${item.categoria}</span>
-                  ${item.material !== 'NA' ? ` <span class="badge bg-light text-dark border">${item.material}</span>` : ''}
+                  ${item.material && item.material !== 'NA'
+                    ? `<span class="badge bg-light text-dark border">${escHtml(item.material)}</span>`
+                    : `<span class="text-secondary">${escHtml(item.categoria || '-')}</span>`}
                 </td>
-                <td class="fw-semibold">${item.medida || '-'}</td>
-                <td>${item.modelo}</td>
-                <td>${item.fornecedor}</td>
-                <td class="fw-semibold">${fmtQtd(item.saldo_atual, item.unidade_estoque)} <span class="text-secondary fw-normal">${item.unidade_estoque}</span></td>
+                <td class="fw-semibold">${escHtml(item.medida || '-')}</td>
+                <td>${escHtml(item.modelo || '-')}</td>
+                <td>${escHtml(item.fornecedor || '-')}</td>
+                <td class="fw-semibold">${fmtQtd(item.saldo_atual, item.unidade_estoque)} <span class="text-secondary fw-normal">${escHtml(item.unidade_estoque || '')}</span></td>
                 <td>${fmtQtd(item.estoque_minimo, item.unidade_estoque)}</td>
-                <td>${item.qtd_sugerida_compra ? Number(item.qtd_sugerida_compra).toLocaleString('pt-BR') + ' ' + item.unidade_compra : '-'}</td>
+                <td>
+                  ${isItemChapa(item) && item.qtd_chapas !== null && item.qtd_chapas !== undefined
+                    ? `<span class="fw-semibold">${Number(item.qtd_chapas).toLocaleString('pt-BR')}</span>`
+                    : '<span class="text-secondary">-</span>'}
+                </td>
                 <td>${alertaBadge(item.estado_alerta)}</td>
                 <td class="text-end">
                   <button class="btn btn-sm btn-outline-success py-0 px-2" onclick="StocklyApp.abrirAjusteDoKpi(${item.estoque_id})">
@@ -771,38 +837,182 @@ window.StocklyApp = (() => {
   }
 
   // ==================== ESTOQUE ====================
+  function iconeCategoriaEstoque(slug = '') {
+    const s = String(slug).toLowerCase();
+    if (s === 'chapas') return 'ph-stack';
+    if (s.includes('tinta')) return 'ph-paint-bucket';
+    if (s.includes('fita')) return 'ph-tape';
+    if (s.includes('stretch') || s.includes('filme')) return 'ph-scroll';
+    if (s.includes('cola') || s.includes('adesivo')) return 'ph-drop';
+    if (s.includes('cliche') || s.includes('faca')) return 'ph-scissors';
+    return 'ph-package';
+  }
+
+  function renderEstoquePills() {
+    const wrap = document.getElementById('estoqueCategoriaPills');
+    if (!wrap) return;
+
+    const pills = [
+      ...meta.categorias.map(c => ({
+        slug: c.slug,
+        nome: c.nome,
+        icone: iconeCategoriaEstoque(c.slug)
+      })),
+      { slug: '', nome: 'Todos', icone: 'ph-squares-four' }
+    ];
+
+    wrap.innerHTML = pills.map(p => {
+      const ativo = estoqueCategoriaAtiva === p.slug;
+      return `
+        <li class="nav-item">
+          <button type="button"
+            class="nav-link btn-sm d-flex align-items-center gap-1 ${ativo ? 'active' : ''}"
+            data-cat-slug="${escAttr(p.slug)}"
+            onclick="StocklyApp.selecionarCategoriaEstoque('${escAttr(p.slug)}')">
+            <i class="ph ${p.icone}"></i>
+            <span>${escHtml(p.nome)}</span>
+          </button>
+        </li>
+      `;
+    }).join('');
+  }
+
+  function atualizarFiltrosPorCategoriaEstoque() {
+    const selQual = document.getElementById('filtroQualidade');
+    const inpBusca = document.getElementById('filtroBusca');
+    const mostrarMaterial = estoqueCategoriaAtiva === 'chapas' || estoqueCategoriaAtiva === '';
+
+    if (selQual) {
+      selQual.classList.toggle('d-none', !mostrarMaterial);
+      if (!mostrarMaterial) selQual.value = '';
+    }
+
+    if (inpBusca) {
+      if (estoqueCategoriaAtiva === 'chapas') {
+        inpBusca.placeholder = 'Buscar medida, tamanho ou fornecedor...';
+      } else if (estoqueCategoriaAtiva === '') {
+        inpBusca.placeholder = 'Buscar medida, modelo, insumo...';
+      } else {
+        inpBusca.placeholder = 'Buscar item, embalagem ou fornecedor...';
+      }
+    }
+  }
+
+  function selecionarCategoriaEstoque(slug = '') {
+    estoqueCategoriaAtiva = slug;
+    document.querySelectorAll('#estoqueCategoriaPills .nav-link').forEach(btn => {
+      btn.classList.toggle('active', (btn.dataset.catSlug || '') === slug);
+    });
+    atualizarFiltrosPorCategoriaEstoque();
+    loadEstoque();
+  }
+
+  function renderCabecalhoEstoque() {
+    const thead = document.getElementById('theadEstoque');
+    if (!thead) return 9;
+
+    // Modo 1: Chapas (padrão com Material, Tamanho, Pallets e Chapas)
+    if (estoqueCategoriaAtiva === 'chapas') {
+      const cat = meta.categorias.find(c => c.slug === 'chapas');
+      const un = cat?.unidade_estoque || 'pallet';
+      thead.innerHTML = `
+        <tr>
+          <th>Material</th>
+          <th>Medida</th>
+          <th>Tamanho</th>
+          <th>Fornecedor</th>
+          <th>Saldo (${escHtml(un)})</th>
+          <th>Mínimo (${escHtml(un)})</th>
+          <th>Chapas</th>
+          <th>Status</th>
+          <th class="text-end">Editar</th>
+        </tr>
+      `;
+      return 9;
+    }
+
+    // Modo 2: Outra categoria específica (Tintas, Fitas, Filme Stretch, etc.)
+    if (estoqueCategoriaAtiva) {
+      const cat = meta.categorias.find(c => c.slug === estoqueCategoriaAtiva);
+      const unEst = cat?.unidade_estoque || 'un';
+      const unComp = cat?.unidade_compra || unEst;
+      thead.innerHTML = `
+        <tr>
+          <th>Insumo / Modelo</th>
+          <th>Embalagem / Medida</th>
+          <th>Fornecedor</th>
+          <th>Saldo (${escHtml(unEst)})</th>
+          <th>Mínimo (${escHtml(unEst)})</th>
+          <th>Sug. Compra (${escHtml(unComp)})</th>
+          <th>Status</th>
+          <th class="text-end">Editar</th>
+        </tr>
+      `;
+      return 8;
+    }
+
+    // Modo 3: Todos os insumos misturados
+    thead.innerHTML = `
+      <tr>
+        <th>Categoria / Mat.</th>
+        <th>Medida / Emb.</th>
+        <th>Item / Tamanho</th>
+        <th>Fornecedor</th>
+        <th>Saldo</th>
+        <th>Mínimo</th>
+        <th>Chapas</th>
+        <th>Status</th>
+        <th class="text-end">Editar</th>
+      </tr>
+    `;
+    return 9;
+  }
+
+  function renderLinhaOutroInsumo(item) {
+    return `
+      <tr>
+        <td>
+          <div class="fw-semibold">${escHtml(item.modelo || '-')}</div>
+          ${item.observacao ? `<div class="text-secondary" style="font-size:0.74rem;">${escHtml(item.observacao)}</div>` : ''}
+        </td>
+        <td>${escHtml(item.medida || '-')}</td>
+        <td>${escHtml(item.fornecedor || '-')}</td>
+        <td class="fw-semibold">${fmtQtd(item.saldo_atual, item.unidade_estoque)} <span class="text-secondary fw-normal">${escHtml(item.unidade_estoque || '')}</span></td>
+        <td>${fmtQtd(item.estoque_minimo, item.unidade_estoque)} <span class="text-secondary fw-normal">${escHtml(item.unidade_estoque || '')}</span></td>
+        <td>
+          ${item.qtd_sugerida_compra
+            ? `${Number(item.qtd_sugerida_compra).toLocaleString('pt-BR')} <span class="text-secondary">${escHtml(item.unidade_compra || '')}</span>`
+            : '<span class="text-secondary">-</span>'}
+        </td>
+        <td>${alertaBadge(item.estado_alerta)}</td>
+        <td class="text-end">
+          <button class="btn btn-sm btn-light border" onclick="StocklyApp.abrirAjuste(${item.estoque_id})">
+            <i class="ph ph-sliders-horizontal"></i>
+          </button>
+        </td>
+      </tr>
+    `;
+  }
+
   async function loadEstoque() {
     StocklyUI.setLoading('#estoqueCard', true, 'Consultando estoque...');
     try {
       const qs = new URLSearchParams({
-        categoria: document.getElementById('filtroCategoria').value,
-        material: document.getElementById('filtroQualidade').value,
-        alerta: document.getElementById('filtroAlerta').value,
-        busca: document.getElementById('filtroBusca').value
+        categoria: estoqueCategoriaAtiva,
+        material: document.getElementById('filtroQualidade')?.value || '',
+        alerta: document.getElementById('filtroAlerta')?.value || '',
+        busca: document.getElementById('filtroBusca')?.value || ''
       });
       estoqueCache = await StocklyAPI.request(`/estoque?${qs.toString()}`);
+      const totalCols = renderCabecalhoEstoque();
       const tb = document.getElementById('tbEstoque');
-      tb.innerHTML = estoqueCache.map(item => `
-        <tr>
-          <td>
-            ${item.material !== 'NA'
-          ? `<span class="badge bg-light text-dark border">${item.material}</span>`
-          : `<span class="text-secondary">${item.categoria}</span>`}
-          </td>
-          <td class="fw-semibold">${item.medida || '-'}</td>
-          <td>${item.modelo}</td>
-          <td>${item.fornecedor}</td>
-          <td class="fw-semibold">${fmtQtd(item.saldo_atual, item.unidade_estoque)} <span class="text-secondary fw-normal">${item.unidade_estoque}</span></td>
-          <td>${fmtQtd(item.estoque_minimo, item.unidade_estoque)}</td>
-          <td>${alertaBadge(item.estado_alerta)}</td>
-          <td>${item.qtd_sugerida_compra ? Number(item.qtd_sugerida_compra).toLocaleString('pt-BR') + ' ' + item.unidade_compra : '-'}</td>
-          <td class="text-end">
-            <button class="btn btn-sm btn-light border" onclick="StocklyApp.abrirAjuste(${item.estoque_id})">
-              <i class="ph ph-sliders-horizontal"></i>
-            </button>
-          </td>
-        </tr>
-      `).join('') || `<tr><td colspan="9" class="text-center text-secondary py-4">Nenhum item encontrado.</td></tr>`;
+
+      const usarOutroLayout = Boolean(estoqueCategoriaAtiva && estoqueCategoriaAtiva !== 'chapas');
+      const renderFn = usarOutroLayout ? renderLinhaOutroInsumo : renderLinhaEstoque;
+
+      tb.innerHTML = estoqueCache.length
+        ? estoqueCache.map(renderFn).join('')
+        : `<tr><td colspan="${totalCols}" class="text-center text-secondary py-4">Nenhum item encontrado.</td></tr>`;
     } catch (err) {
       StocklyUI.toast(err.message, 'error');
     } finally {
@@ -811,7 +1021,8 @@ window.StocklyApp = (() => {
   }
 
   function abrirAjuste(estoqueId) {
-    const item = estoqueCache.find(x => x.estoque_id === estoqueId);
+    const item = estoqueCache.find(x => x.estoque_id === estoqueId)
+      || alertasCache.find(x => x.estoque_id === estoqueId);
     if (!item) return;
 
     const isPallet = item.unidade_estoque === 'pallet';
@@ -824,11 +1035,28 @@ window.StocklyApp = (() => {
     inpMin.step = stepVal;
     inpMin.min = '0';
 
+    const isChapa = isItemChapa(item);
+    const chapasWrap = document.getElementById('ajusteChapasWrap');
+    const inpChapas = document.getElementById('ajusteChapas');
+
     document.getElementById('ajusteId').value = item.estoque_id;
     document.getElementById('ajusteId').dataset.unidade = item.unidade_estoque || '';
+    document.getElementById('ajusteId').dataset.isChapa = isChapa ? '1' : '0';
+
+    if (chapasWrap && inpChapas) {
+      chapasWrap.classList.toggle('d-none', !isChapa);
+      inpChapas.value = isChapa && item.qtd_chapas !== null && item.qtd_chapas !== undefined
+        ? item.qtd_chapas
+        : '';
+    }
+
     document.getElementById('ajusteTitulo').textContent =
-      `${item.medida || ''} — ${item.modelo} (${item.fornecedor})`;
-    document.getElementById('ajusteUnidade').textContent = item.unidade_estoque;
+      `${item.medida ? item.medida + ' — ' : ''}${item.modelo} (${item.fornecedor})`;
+    document.getElementById('ajusteUnidade').textContent = item.unidade_estoque || 'un';
+    const unMinEl = document.getElementById('ajusteUnidadeMin');
+    const unCompEl = document.getElementById('ajusteUnidadeCompra');
+    if (unMinEl) unMinEl.textContent = item.unidade_estoque || 'un';
+    if (unCompEl) unCompEl.textContent = item.unidade_compra || item.unidade_estoque || 'un';
     inpSaldo.value = isPallet ? Math.round(Number(item.saldo_atual) * 2) / 2 : item.saldo_atual;
     inpMin.value = isPallet ? Math.round(Number(item.estoque_minimo) * 2) / 2 : item.estoque_minimo;
     document.getElementById('ajusteSugestao').value = item.qtd_sugerida_compra || '';
@@ -849,12 +1077,23 @@ window.StocklyApp = (() => {
       return StocklyUI.toast('Para pallets, informe apenas inteiros ou meio pallet (ex.: 0, 0.5, 1, 1.5).', 'warning');
     }
 
+    const isChapa = idEl.dataset.isChapa === '1';
+    const chapasRaw = String(document.getElementById('ajusteChapas')?.value ?? '').trim();
+    const qtdChapas = isChapa
+      ? (chapasRaw === '' ? null : Number(chapasRaw))
+      : undefined;
+
+    if (isChapa && qtdChapas !== null && (!Number.isInteger(qtdChapas) || qtdChapas < 0)) {
+      return StocklyUI.toast('Informe uma quantidade de chapas inteira e maior ou igual a zero.', 'warning');
+    }
+
     StocklyUI.setLoading('#ajusteBody', true);
     try {
       await StocklyAPI.request(`/estoque/${id}`, {
         method: 'PATCH',
         body: JSON.stringify({
           saldo_atual: saldoNum,
+          ...(isChapa ? { qtd_chapas: qtdChapas } : {}),
           estoque_minimo: minNum,
           qtd_sugerida_compra: document.getElementById('ajusteSugestao').value,
           observacao: document.getElementById('ajusteObs').value,
@@ -863,8 +1102,8 @@ window.StocklyApp = (() => {
       });
       modalAjuste.hide();
       StocklyUI.toast('Saldo de estoque atualizado!', 'success');
-      if (!document.getElementById('view-estoque').classList.contains('d-none')) loadEstoque();
-      else loadDashboard();
+      if (!document.getElementById('view-estoque').classList.contains('d-none')) await loadEstoque();
+      else await loadDashboard();
     } catch (err) {
       StocklyUI.toast(err.message, 'error');
     } finally {
@@ -873,27 +1112,136 @@ window.StocklyApp = (() => {
   }
 
   // ==================== COMPRAS & RECEBIMENTOS ====================
-  async function loadCompras() {
-    StocklyUI.setLoading('#comprasCard', true, 'Carregando pedidos...');
-    try {
-      const pedidos = await StocklyAPI.request('/compras');
-      comprasCache = pedidos;
-      const wrap = document.getElementById('listaCompras');
-      const hoje = new Date().toISOString().slice(0, 10);
+  function limparFiltrosCompras() {
+    ['filtroCompraCategoria', 'filtroCompraFornecedor', 'filtroCompraDataDe', 'filtroCompraDataAte'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.value = '';
+    });
+    comprasPaginaAtual = 1;
+    renderCompras();
+  }
 
-      wrap.innerHTML = pedidos.length ? pedidos.map(p => {
-        const codigo = p.codigo_pedido || '#' + p.id;
-        const itens = p.itens || [];
-        const cancelado = p.status === 'CANCELADO';
-        const podeCancelar = p.status === 'ABERTO' || p.status === 'PARCIAL';
-        const atrasado = podeCancelar && p.previsao_entrega && p.previsao_entrega.slice(0, 10) < hoje;
+  function filtrarCompras() {
+    const catId = document.getElementById('filtroCompraCategoria')?.value || '';
+    const fornId = document.getElementById('filtroCompraFornecedor')?.value || '';
+    const dataDe = document.getElementById('filtroCompraDataDe')?.value || '';
+    const dataAte = document.getElementById('filtroCompraDataAte')?.value || '';
 
-        const itemUnico = itens.length === 1 ? itens[0] : null;
-        const entradaUnicaDisponivel = itemUnico && !cancelado && !['ENTREGUE', 'SEM_SALDO', 'CANCELADO'].includes(itemUnico.status_item);
-        const descUnico = itemUnico ? `${itemUnico.medida || ''} ${itemUnico.modelo}`.trim() : '';
+    return comprasCache.filter(p => {
+      if (catId && String(p.categoria_id) !== catId) return false;
+      if (fornId && String(p.fornecedor_id) !== fornId) return false;
+      const dataPed = String(p.data_pedido || '').slice(0, 10);
+      if (dataDe && (!dataPed || dataPed < dataDe)) return false;
+      if (dataAte && (!dataPed || dataPed > dataAte)) return false;
+      return true;
+    });
+  }
 
-        return `
-          <div class="stk-compra-card ${cancelado ? 'is-canceled' : ''}">
+  function gerarNumerosPaginacao(atual, total) {
+    if (total <= 7) {
+      return Array.from({ length: total }, (_, idx) => idx + 1);
+    }
+    const paginas = new Set([1, total, atual, atual - 1, atual + 1]);
+    if (atual <= 3) [2, 3, 4].forEach(n => paginas.add(n));
+    if (atual >= total - 2) [total - 1, total - 2, total - 3].forEach(n => paginas.add(n));
+
+    const ordenadas = Array.from(paginas)
+      .filter(n => n >= 1 && n <= total)
+      .sort((a, b) => a - b);
+
+    const resultado = [];
+    for (let i = 0; i < ordenadas.length; i++) {
+      if (i > 0 && ordenadas[i] - ordenadas[i - 1] > 1) {
+        resultado.push('...');
+      }
+      resultado.push(ordenadas[i]);
+    }
+    return resultado;
+  }
+
+  function irParaPaginaCompras(pagina) {
+    comprasPaginaAtual = pagina;
+    renderCompras();
+    document.getElementById('view-compras')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function renderPaginacaoCompras(totalItens, totalPaginas, inicioIdx, fimIdx) {
+    const wrap = document.getElementById('paginacaoCompras');
+    if (!wrap) return;
+
+    if (!totalItens) {
+      wrap.innerHTML = '';
+      return;
+    }
+
+    const resumoHtml = `
+      <div class="small text-secondary">
+        Exibindo <strong>${inicioIdx + 1}–${fimIdx}</strong> de <strong>${totalItens}</strong> ${totalItens === 1 ? 'pedido' : 'pedidos'}
+      </div>
+    `;
+
+    if (totalPaginas <= 1) {
+      wrap.innerHTML = resumoHtml;
+      return;
+    }
+
+    const itensPag = gerarNumerosPaginacao(comprasPaginaAtual, totalPaginas);
+
+    wrap.innerHTML = `
+      ${resumoHtml}
+      <nav aria-label="Paginação de pedidos">
+        <ul class="pagination pagination-sm mb-0">
+          <li class="page-item ${comprasPaginaAtual === 1 ? 'disabled' : ''}">
+            <button type="button" class="page-link" onclick="StocklyApp.irParaPaginaCompras(${comprasPaginaAtual - 1})" aria-label="Anterior">
+              <i class="ph ph-caret-left"></i>
+            </button>
+          </li>
+          ${itensPag.map(item => item === '...'
+            ? `<li class="page-item disabled"><span class="page-link">…</span></li>`
+            : `<li class="page-item ${item === comprasPaginaAtual ? 'active' : ''}">
+                <button type="button" class="page-link" onclick="StocklyApp.irParaPaginaCompras(${item})">${item}</button>
+              </li>`
+          ).join('')}
+          <li class="page-item ${comprasPaginaAtual === totalPaginas ? 'disabled' : ''}">
+            <button type="button" class="page-link" onclick="StocklyApp.irParaPaginaCompras(${comprasPaginaAtual + 1})" aria-label="Próxima">
+              <i class="ph ph-caret-right"></i>
+            </button>
+          </li>
+        </ul>
+      </nav>
+    `;
+  }
+
+  function renderCompras() {
+    const wrap = document.getElementById('listaCompras');
+    if (!wrap) return;
+
+    const filtrados = filtrarCompras();
+    const totalItens = filtrados.length;
+    const totalPaginas = Math.max(1, Math.ceil(totalItens / COMPRAS_POR_PAGINA));
+
+    if (comprasPaginaAtual > totalPaginas) comprasPaginaAtual = totalPaginas;
+    if (comprasPaginaAtual < 1) comprasPaginaAtual = 1;
+
+    const inicioIdx = (comprasPaginaAtual - 1) * COMPRAS_POR_PAGINA;
+    const fimIdx = Math.min(inicioIdx + COMPRAS_POR_PAGINA, totalItens);
+    const paginaPedidos = filtrados.slice(inicioIdx, fimIdx);
+    const hoje = new Date().toISOString().slice(0, 10);
+
+    wrap.innerHTML = paginaPedidos.length ? paginaPedidos.map(p => {
+      const codigo = p.codigo_pedido || '#' + p.id;
+      const itens = p.itens || [];
+      const cancelado = p.status === 'CANCELADO';
+      const podeCancelar = p.status === 'ABERTO' || p.status === 'PARCIAL';
+      const atrasado = podeCancelar && p.previsao_entrega && p.previsao_entrega.slice(0, 10) < hoje;
+
+      const itemUnico = itens.length === 1 ? itens[0] : null;
+      const entradaUnicaDisponivel = itemUnico && !cancelado && !['ENTREGUE', 'SEM_SALDO', 'CANCELADO'].includes(itemUnico.status_item);
+      const descUnico = itemUnico ? `${itemUnico.medida || ''} ${itemUnico.modelo}`.trim() : '';
+
+      return `
+        <div class="col-12 col-md-6 col-xl-4">
+          <div class="stk-compra-card h-100 d-flex flex-column ${cancelado ? 'is-canceled' : ''}">
             <div class="stk-compra-header">
               <div class="d-flex flex-wrap align-items-center gap-2 min-w-0">
                 <span class="stk-compra-code">${codigo}</span>
@@ -931,16 +1279,16 @@ window.StocklyApp = (() => {
               </div>
             </div>
 
-            <div class="stk-compra-body">
+            <div class="stk-compra-body flex-grow-1">
               <div class="stk-compra-itens">
                 ${itens.map(it => {
-          const desc = `${it.medida || ''} ${it.modelo}`.trim();
-          const bloqueado = cancelado || ['ENTREGUE', 'SEM_SALDO', 'CANCELADO'].includes(it.status_item);
-          const pedidaFmt = Number(it.qtd_pedida).toLocaleString('pt-BR');
-          const recebidaFmt = Number(it.qtd_recebida).toLocaleString('pt-BR');
-          const restante = Math.max(0, Number(it.qtd_pedida) - Number(it.qtd_recebida));
+                  const desc = `${it.medida || ''} ${it.modelo}`.trim();
+                  const bloqueado = cancelado || ['ENTREGUE', 'SEM_SALDO', 'CANCELADO'].includes(it.status_item);
+                  const pedidaFmt = Number(it.qtd_pedida).toLocaleString('pt-BR');
+                  const recebidaFmt = Number(it.qtd_recebida).toLocaleString('pt-BR');
+                  const restante = Math.max(0, Number(it.qtd_pedida) - Number(it.qtd_recebida));
 
-          return `
+                  return `
                     <div class="stk-compra-item">
                       <div class="fw-semibold text-dark">
                         ${it.medida ? `${escHtml(it.medida)} — ` : ''}${escHtml(it.modelo)}
@@ -961,7 +1309,7 @@ window.StocklyApp = (() => {
                       </div>
                     </div>
                   `;
-        }).join('')}
+                }).join('')}
               </div>
 
               ${p.observacao ? `
@@ -972,12 +1320,28 @@ window.StocklyApp = (() => {
               ` : ''}
             </div>
 
-            <div class="stk-compra-footer">
+            <div class="stk-compra-footer mt-auto">
               ${renderStepperCompra(p)}
             </div>
           </div>
-        `;
-      }).join('') : `<p class="text-center text-secondary py-4 mb-0">Nenhum pedido de compra cadastrado ainda.</p>`;
+        </div>
+      `;
+    }).join('') : `
+      <div class="col-12">
+        <div class="stk-card p-4 text-center text-secondary">
+          ${comprasCache.length ? 'Nenhum pedido encontrado para os filtros selecionados.' : 'Nenhum pedido de compra cadastrado ainda.'}
+        </div>
+      </div>
+    `;
+
+    renderPaginacaoCompras(totalItens, totalPaginas, inicioIdx, fimIdx);
+  }
+
+  async function loadCompras() {
+    StocklyUI.setLoading('#comprasCard', true, 'Carregando pedidos...');
+    try {
+      comprasCache = await StocklyAPI.request('/compras');
+      renderCompras();
     } catch (err) {
       StocklyUI.toast(err.message, 'error');
     } finally {
@@ -1409,6 +1773,7 @@ window.StocklyApp = (() => {
     document.getElementById('recData').value = new Date().toISOString().slice(0, 10);
     document.getElementById('recQtdEntregue').value = Math.max(0, pedida - recebida);
     document.getElementById('recNF').value = '';
+    document.getElementById('recObs').value = '';
     document.getElementById('recSemSaldo').checked = false;
     modalRec.show();
   }
@@ -1433,6 +1798,7 @@ window.StocklyApp = (() => {
           qtd_entregue: document.getElementById('recQtdEntregue').value,
           qtd_entrada_estoque: entradaRaw,
           nota_fiscal: document.getElementById('recNF').value,
+          observacao: document.getElementById('recObs').value.trim(),
           sem_saldo: document.getElementById('recSemSaldo').checked
         })
       });
@@ -1780,12 +2146,35 @@ window.StocklyApp = (() => {
     });
   }
 
-  // ==================== ASSISTENTE DE COMPRAS (SUGESTÕES, CHAT & RELATÓRIOS) ====================
   function abrirAssistente() {
     if (!offcanvasAssist) return;
     offcanvasAssist.show();
     carregarAssistente();
     carregarChipsAssistente();
+  }
+
+  async function carregarHistoricoChat() {
+    const feed = document.getElementById('chatMessages');
+    if (!feed) return;
+    try {
+      const historico = await StocklyAPI.request('/assistente/chat/historico?limite=20');
+      historicoChatCarregado = true;
+      if (!Array.isArray(historico) || !historico.length) return;
+
+      feed.innerHTML = '';
+      for (const item of historico) {
+        const userBubble = document.createElement('div');
+        userBubble.className = 'stk-msg user';
+        userBubble.textContent = item.pergunta;
+        feed.appendChild(userBubble);
+
+        const { node } = criarBolhaBot(item);
+        feed.appendChild(node);
+      }
+      feed.scrollTop = feed.scrollHeight;
+    } catch (err) {
+      console.warn('Aviso ao carregar histórico do chat:', err.message);
+    }
   }
 
   async function carregarAssistente() {
@@ -1920,10 +2309,35 @@ window.StocklyApp = (() => {
   }
 
   function criarBolhaBot(data) {
-    const botBubble = document.createElement('div');
-    botBubble.className = 'stk-msg bot';
+    const msgId = `msg_${++respostaChatSeq}`;
+    const stInicial = data.status_feedback || null;
+    respostasChatMap.set(msgId, { ...data, msgId, statusFeedback: stInicial });
 
-    let html = `<div>${formatarTextoBot(data.resposta || '')}</div>`;
+    const botBubble = document.createElement('div');
+    botBubble.className = 'stk-msg bot has-feedback';
+    botBubble.dataset.msgId = msgId;
+
+    const btnCls = stInicial === 'APROVADA'
+      ? 'is-approved'
+      : (stInicial === 'CORRIGIDA' ? 'is-corrected' : '');
+    const btnIco = stInicial === 'APROVADA'
+      ? 'ph-fill ph-check-circle'
+      : (stInicial === 'CORRIGIDA' ? 'ph-fill ph-sparkle' : 'ph-bold ph-question');
+    const btnTitle = stInicial === 'APROVADA'
+      ? 'Resposta aprovada (clique para revisar)'
+      : (stInicial === 'CORRIGIDA'
+        ? 'Correção ensinada à Leila (clique para editar)'
+        : 'Aprovar ou corrigir esta resposta da Leila');
+
+    let html = `
+      <button type="button" class="stk-msg-help-btn ${btnCls}" id="fbBtn_${msgId}"
+        onclick="StocklyApp.abrirFeedbackLeila('${msgId}')"
+        title="${btnTitle}"
+        aria-label="Aprovar ou corrigir resposta">
+        <i class="${btnIco}"></i>
+      </button>
+      <div>${formatarTextoBot(data.resposta || '')}</div>
+    `;
 
     if (data.tabela && data.tabela.linhas?.length) {
       html += `
@@ -2142,27 +2556,51 @@ window.StocklyApp = (() => {
     document.getElementById('formChatAssist')?.requestSubmit();
   }
 
+  function criarBolhaDigitando() {
+    const bubble = document.createElement('div');
+    bubble.className = 'stk-msg bot stk-typing';
+    bubble.setAttribute('role', 'status');
+    bubble.setAttribute('aria-label', 'Leila está digitando');
+    bubble.innerHTML = `<span class="stk-typing-dots"><span></span><span></span><span></span></span>`;
+    return bubble;
+  }
+
   async function enviarPerguntaChat(e) {
     e.preventDefault();
     const inp = document.getElementById('chatInput');
+    const btnEnviar = document.querySelector('#formChatAssist button[type="submit"]');
     const pergunta = inp.value.trim();
-    if (!pergunta) return;
+    if (!pergunta || inp.disabled) return;
 
     const feed = document.getElementById('chatMessages');
     const userBubble = document.createElement('div');
     userBubble.className = 'stk-msg user';
     userBubble.textContent = pergunta;
     feed.appendChild(userBubble);
-    feed.scrollTop = feed.scrollHeight;
     inp.value = '';
 
-    StocklyUI.setLoading('#assistChatContainer', true, 'Consultando estoque e padrões...');
+    const typingBubble = criarBolhaDigitando();
+    feed.appendChild(typingBubble);
+    feed.scrollTop = feed.scrollHeight;
+
+    inp.disabled = true;
+    if (btnEnviar) btnEnviar.disabled = true;
+
+    const inicio = Date.now();
+    const delayOrganico = 550 + Math.floor(Math.random() * 320);
+
     try {
       const data = await StocklyAPI.request('/assistente/chat', {
         method: 'POST',
         body: JSON.stringify({ pergunta })
       });
 
+      const restante = Math.max(0, delayOrganico - (Date.now() - inicio));
+      if (restante > 0) {
+        await new Promise(resolve => setTimeout(resolve, restante));
+      }
+
+      typingBubble.remove();
       const { node, repId } = criarBolhaBot(data);
       feed.appendChild(node);
       feed.scrollTop = feed.scrollHeight;
@@ -2172,9 +2610,11 @@ window.StocklyApp = (() => {
         await baixarRelatorioChat(repId, data.formato_solicitado);
       }
     } catch (err) {
+      typingBubble.remove();
       StocklyUI.toast(err.message, 'error');
     } finally {
-      StocklyUI.setLoading('#assistChatContainer', false);
+      inp.disabled = false;
+      if (btnEnviar) btnEnviar.disabled = false;
       inp.focus();
     }
   }
@@ -2287,6 +2727,152 @@ window.StocklyApp = (() => {
     }
   }
 
+  function atualizarModoFeedbackLeila() {
+    const modo = document.querySelector('input[name="fbModo"]:checked')?.value || 'APROVADA';
+    const isCorrigir = modo === 'CORRIGIDA';
+    document.getElementById('fbBlocoAprovar')?.classList.toggle('d-none', isCorrigir);
+    document.getElementById('fbBlocoCorrigir')?.classList.toggle('d-none', !isCorrigir);
+
+    const btn = document.getElementById('fbBtnSalvar');
+    if (btn) {
+      btn.textContent = isCorrigir ? 'Salvar Correção e Ensinar' : 'Confirmar Aprovação';
+    }
+    if (isCorrigir) atualizarTipoCorrecaoLeila();
+  }
+
+  function atualizarTipoCorrecaoLeila() {
+    const tipo = document.getElementById('fbTipoCorrecao')?.value || 'RESPOSTA_DIRETA';
+    document.querySelectorAll('#fbBlocoCorrigir .fb-grupo').forEach(el => {
+      el.classList.toggle('d-none', el.dataset.tipo !== tipo);
+    });
+
+    if (tipo === 'CHAPA_CAIXAS') {
+      const removendo = document.getElementById('fbChapaAcao')?.value === 'REMOVER';
+      document.getElementById('fbWrapQtdChapa')?.classList.toggle('d-none', removendo);
+      document.getElementById('fbWrapMedChapa')?.classList.toggle('d-none', removendo);
+    }
+  }
+
+  function abrirFeedbackLeila(msgId) {
+    const item = respostasChatMap.get(msgId);
+    if (!item || !modalFeedbackLeila) return;
+
+    const ctx = item.contexto_ensino || {};
+    const respLimpa = String(item.resposta || '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/\*(.+?)\*/g, '$1');
+
+    document.getElementById('fbMsgId').value = msgId;
+    document.getElementById('fbChatLogId').value = item.chat_log_id || '';
+    document.getElementById('fbIntencao').value = item.intencao || '';
+    document.getElementById('fbResumoPergunta').textContent = item.pergunta_original || '-';
+    document.getElementById('fbResumoResposta').textContent = respLimpa || '-';
+
+    // Se a Leila não soube responder, já abre direto no modo "Corrigir / Ensinar"
+    const abrirCorrigir = item.encontrou_chapa === false || item.pode_ensinar === true;
+    document.getElementById(abrirCorrigir ? 'fbModoCorrigir' : 'fbModoAprovar').checked = true;
+
+    const selTipo = document.getElementById('fbTipoCorrecao');
+    if (selTipo) selTipo.value = ctx.tipo_sugerido || 'RESPOSTA_DIRETA';
+
+    // Pré-preenchimento dinâmico dos campos conforme o contexto da pergunta
+    document.getElementById('fbRespCorreta').value = '';
+    document.getElementById('fbPalavrasChave').value = '';
+    document.getElementById('fbChapaCodigo').value = ctx.chapa || item.chapa_sugerida || '';
+    document.getElementById('fbChapaAcao').value = 'SALVAR';
+    document.getElementById('fbCaixaModelo').value = ctx.caixa || '';
+    document.getElementById('fbQtdChapasCaixa').value = '1';
+    document.getElementById('fbChapaMedidaOpc').value = ctx.medida || '';
+    document.getElementById('fbMedChapa').value = ctx.chapa || item.chapa_sugerida || '';
+    document.getElementById('fbMedValor').value = ctx.medida || '';
+    document.getElementById('fbSinOrigem').value = item.pergunta_original || '';
+    document.getElementById('fbSinTipo').value = 'GERAL';
+    document.getElementById('fbSinDestino').value = '';
+
+    atualizarSugestoesDestino();
+    atualizarModoFeedbackLeila();
+    atualizarTipoCorrecaoLeila();
+    modalFeedbackLeila.show();
+  }
+
+  async function salvarFeedbackLeila(e) {
+    e.preventDefault();
+    const msgId = document.getElementById('fbMsgId').value;
+    const item = respostasChatMap.get(msgId);
+    if (!item) return;
+
+    const status = document.querySelector('input[name="fbModo"]:checked')?.value || 'APROVADA';
+    const tipoCorrecao = document.getElementById('fbTipoCorrecao')?.value || 'RESPOSTA_DIRETA';
+
+    const payload = {
+      chat_log_id: document.getElementById('fbChatLogId').value || null,
+      pergunta_original: item.pergunta_original || '',
+      resposta_anterior: item.resposta || '',
+      intencao: item.intencao || null,
+      status,
+      tipo_correcao: status === 'APROVADA' ? 'APROVACAO' : tipoCorrecao
+    };
+
+    if (status === 'CORRIGIDA') {
+      if (tipoCorrecao === 'RESPOSTA_DIRETA') {
+        payload.resposta_corrigida = document.getElementById('fbRespCorreta').value.trim();
+        payload.palavras_chave = document.getElementById('fbPalavrasChave').value.trim();
+        if (!payload.resposta_corrigida) {
+          return StocklyUI.toast('Escreva a resposta correta para ensinar a Leila.', 'warning');
+        }
+      } else if (tipoCorrecao === 'CHAPA_CAIXAS') {
+        payload.chapa = document.getElementById('fbChapaCodigo').value.trim();
+        payload.caixa = document.getElementById('fbCaixaModelo').value.trim();
+        payload.acao_chapa_caixa = document.getElementById('fbChapaAcao').value;
+        payload.qtd_chapas_caixa = Number(document.getElementById('fbQtdChapasCaixa').value || 1);
+        payload.medida = document.getElementById('fbChapaMedidaOpc').value.trim();
+        if (!payload.chapa || !payload.caixa) {
+          return StocklyUI.toast('Informe a chapa e o modelo da caixa.', 'warning');
+        }
+      } else if (tipoCorrecao === 'MEDIDA_CHAPA') {
+        payload.chapa = document.getElementById('fbMedChapa').value.trim();
+        payload.medida = document.getElementById('fbMedValor').value.trim();
+        if (!payload.chapa || !payload.medida) {
+          return StocklyUI.toast('Informe a chapa e a medida correta em mm.', 'warning');
+        }
+      } else if (tipoCorrecao === 'SINONIMO') {
+        payload.termo_origem = document.getElementById('fbSinOrigem').value.trim();
+        payload.sinonimo_tipo = document.getElementById('fbSinTipo').value;
+        payload.termo_destino = document.getElementById('fbSinDestino').value.trim();
+        if (!payload.termo_origem || !payload.termo_destino) {
+          return StocklyUI.toast('Informe as palavras-chave e o significado oficial.', 'warning');
+        }
+      }
+    }
+
+    StocklyUI.setLoading('#fbLeilaBody', true, 'Salvando aprendizado...');
+    try {
+      const res = await StocklyAPI.request('/assistente/feedback', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+
+      item.statusFeedback = status;
+      const btnIcon = document.getElementById(`fbBtn_${msgId}`);
+      if (btnIcon) {
+        btnIcon.classList.toggle('is-approved', status === 'APROVADA');
+        btnIcon.classList.toggle('is-corrected', status === 'CORRIGIDA');
+        btnIcon.title = status === 'APROVADA'
+          ? 'Resposta aprovada (clique para revisar)'
+          : 'Correção ensinada à Leila (clique para editar)';
+        btnIcon.innerHTML = status === 'APROVADA'
+          ? '<i class="ph-fill ph-check-circle"></i>'
+          : '<i class="ph-fill ph-sparkle"></i>';
+      }
+
+      modalFeedbackLeila.hide();
+      StocklyUI.toast(res.message || 'Aprendizado salvo com sucesso!', 'success');
+      carregarChipsAssistente();
+    } catch (err) {
+      StocklyUI.toast(err.message, 'error');
+    } finally {
+      StocklyUI.setLoading('#fbLeilaBody', false);
+    }
+  }
+
   async function treinarPadroes() {
     StocklyUI.setLoading('#assistenteBody', true, 'Executando aprendizado em Python...');
     try {
@@ -2333,7 +2919,10 @@ window.StocklyApp = (() => {
   return {
     loadDashboard,
     loadEstoque,
+    selecionarCategoriaEstoque,
     loadCompras,
+    irParaPaginaCompras,
+    limparFiltrosCompras,
     loadSuprimentos,
     loadMovimentacoes,
     abrirAjuste,
@@ -2353,6 +2942,7 @@ window.StocklyApp = (() => {
     perguntarRapido,
     abrirModalEnsinar,
     abrirModalEnsinarChapa,
+    abrirFeedbackLeila,
     baixarRelatorioChat,
     treinarPadroes,
     abrirModalEnvioPorId,
