@@ -5,6 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Stockly — Controle Logístico</title>
+  <link rel="icon" type="image/x-icon" href="assets/img/ico.ico">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@600;700&display=swap"
     rel="stylesheet">
@@ -17,15 +18,17 @@
   <!-- TOPBAR -->
   <header class="stk-topbar px-3 px-lg-4 d-flex align-items-center justify-content-between">
     <div class="d-flex align-items-center gap-2">
-      <button class="btn btn-sm text-white d-lg-none p-1" data-bs-toggle="offcanvas" data-bs-target="#mobileNav">
+      <button type="button" class="btn btn-sm text-white d-lg-none p-1" data-bs-toggle="offcanvas"
+        data-bs-target="#mobileNav" aria-controls="mobileNav" aria-label="Abrir menu">
         <i class="ph ph-list fs-4"></i>
       </button>
-      <svg width="32" height="32" viewBox="0 0 48 48" fill="none">
-        <path d="M24 6L40 15V31L24 40L8 31V15L24 6Z" fill="#163C6B" stroke="#FFFFFF" stroke-width="2" />
-        <path d="M7 27C7 35 16 42 29 40C35 39 40 35 42 30" stroke="#10B981" stroke-width="4.5" stroke-linecap="round" />
-        <path d="M36 29L43 28L42 35" stroke="#10B981" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
-      </svg>
-      <span class="font-display fs-5 text-white">Stockly</span>
+      <a href="#" class="d-inline-flex align-items-center text-decoration-none"
+        onclick="event.preventDefault(); document.querySelector('#sidebarNav [data-view=inicio]')?.click();">
+        <img src="assets/img/logo-completa.png" alt="Stockly" class="d-none d-sm-block"
+          style="height: 30px; width: auto; object-fit: contain;">
+        <img src="assets/img/logo-parcial.png" alt="Stockly" class="d-sm-none"
+          style="height: 30px; width: auto; object-fit: contain;">
+      </a>
     </div>
 
     <div class="d-flex align-items-center gap-3">
@@ -47,6 +50,34 @@
       </div>
     </div>
   </header>
+
+  <!-- MENU MOBILE (OFFCANVAS) -->
+  <div class="offcanvas offcanvas-start" tabindex="-1" id="mobileNav" aria-labelledby="mobileNavLabel"
+    style="width: 260px;">
+    <div class="offcanvas-header text-white" style="background: var(--stk-navy);">
+      <img src="assets/img/logo-completa.png" alt="Stockly" id="mobileNavLabel"
+        style="height: 28px; width: auto; object-fit: contain;">
+      <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="Fechar"></button>
+    </div>
+    <div class="offcanvas-body p-2">
+      <nav id="mobileNavList" class="d-flex flex-column gap-1">
+        <button type="button" class="stk-nav-btn active" data-view="inicio" data-bs-dismiss="offcanvas">
+          <i class="ph ph-house"></i> Início
+        </button>
+        <button type="button" class="stk-nav-btn" data-view="estoque" data-bs-dismiss="offcanvas">
+          <i class="ph ph-cube"></i> Estoque
+        </button>
+        <button type="button" class="stk-nav-btn" data-view="compras" data-bs-dismiss="offcanvas">
+          <i class="ph ph-shopping-cart"></i> Compras
+        </button>
+        <button type="button" class="stk-nav-btn" data-view="suprimentos" data-bs-dismiss="offcanvas">
+          <i class="ph ph-stack"></i> Suprimentos
+        </button>
+      </nav>
+    </div>
+  </div>
+
+  <div class="stk-shell">
 
   <div class="stk-shell">
     <!-- SIDEBAR DESKTOP -->
@@ -1152,8 +1183,6 @@
       </div>
     </div>
   </div>
-
-  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script src="assets/js/config.js"></script>
