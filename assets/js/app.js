@@ -228,8 +228,19 @@ window.StocklyApp = (() => {
 
     document.getElementById('btnAlertasTop')?.addEventListener('click', () => switchView('inicio'));
 
-    document.querySelectorAll('#sidebarNav .stk-nav-btn').forEach(btn => {
-      btn.addEventListener('click', () => switchView(btn.dataset.view));
+    document.querySelectorAll('#sidebarNav .stk-nav-btn, #mobileNavList .stk-nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const view = btn.dataset.view;
+        if (!view) return;
+
+        // Atualiza o estado ativo tanto na sidebar desktop quanto no menu mobile
+        document.querySelectorAll('#sidebarNav .stk-nav-btn, #mobileNavList .stk-nav-btn').forEach(b => {
+          b.classList.toggle('active', b.dataset.view === view);
+        });
+
+        // Troca a view exibida (mantenha a função que você já usa, ex.: switchView(view))
+        switchView(view);
+      });
     });
 
     // Filtros e formulários — Estoque e Compras
