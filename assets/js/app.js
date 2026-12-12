@@ -34,6 +34,16 @@ window.StocklyApp = (() => {
 
   let assistData = null;
   let assistFiltro = 'COMPRAR_AGORA';
+  let chatPlaceholderLista = [
+    'Qual chapa faz a caixa MALETA GG?',
+    'Quantas chapas faz a CX RETANGULAR M?',
+    'Qual a medida da chapa N45 CONJUGADA?',
+    'Quais itens estão sem estoque?',
+    'Pedidos em aberto',
+    'Gerar Excel do estoque geral'
+  ];
+  let chatPlaceholderTimer = null;
+  let chatPlaceholderState = { idx: 0, charIdx: 0, apagando: false };
   let historicoChatCarregado = false;
 
   const escAttr = (str = '') =>
@@ -215,6 +225,8 @@ window.StocklyApp = (() => {
 
     const offEl = document.querySelector('#offcanvasAssistente');
     offcanvasAssist = offEl ? new bootstrap.Offcanvas(offEl) : null;
+    offEl?.addEventListener('shown.bs.offcanvas', iniciarPlaceholderDinamicoChat);
+    offEl?.addEventListener('hidden.bs.offcanvas', pararPlaceholderDinamicoChat);
 
     padronizarSelectsEstaticos();
 
@@ -2320,11 +2332,92 @@ window.StocklyApp = (() => {
     wrap.classList.toggle('is-hidden', esconder);
   }
 
+  function atualizarSugestoesPlaceholderChat(chips = []) {
+    const base = [
+      'Qual chapa faz a caixa MALETA GG?',
+      'Quantas chapas faz a CX RETANGULAR M?',
+      'Qual a medida da chapa N45 CONJUGADA?',
+      'Quais itens estão sem estoque?',
+      'Gerar Excel do estoque geral'
+    ];
+    const dinamicas = (Array.isArray(chips) ? chips : [])
+      .map(c => String(c?.pergunta || '').trim())
+      .filter(Boolean);
+
+    const unicas = Array.from(new Set([...dinamicas, ...base]));
+    if (unicas.length) {
+      chatPlaceholderLista = unicas;
+      if (chatPlaceholderState.idx >= unicas.length) {
+        chatPlaceholderState = { idx: 0, charIdx: 0, apagando: false };
+      }
+    }
+  }
+
+  function pararPlaceholderDinamicoChat() {
+    if (chatPlaceholderTimer) {
+      clearTimeout(chatPlaceholderTimer);
+      chatPlaceholderTimer = null;
+    }
+  }
+
+  function iniciarPlaceholderDinamicoChat() {
+    pararPlaceholderDinamicoChat();
+    const inp = document.getElementById('chatInput');
+    const offEl = document.getElementById('offcanvasAssistente');
+    if (!inp || !chatPlaceholderLista.length) return;
+
+    const tick = () => {
+      if (!offEl?.classList.contains('show')) {
+        chatPlaceholderTimer = null;
+        return;
+      }
+
+      // Se o usuário estiver digitando, aguarda sem mexer no input
+      if (inp.value.trim().length > 0) {
+        chatPlaceholderTimer = setTimeout(tick, 600);
+        return;
+      }
+
+      const frase = `Ex: ${chatPlaceholderLista[chatPlaceholderState.idx]}`;
+
+      if (!chatPlaceholderState.apagando) {
+        chatPlaceholderState.charIdx++;
+        inp.placeholder = frase.slice(0, chatPlaceholderState.charIdx);
+
+        if (chatPlaceholderState.charIdx >= frase.length) {
+          chatPlaceholderState.apagando = true;
+          chatPlaceholderTimer = setTimeout(tick, 2400);
+        } else {
+          chatPlaceholderTimer = setTimeout(tick, 42);
+        }
+      } else {
+        chatPlaceholderState.charIdx--;
+        inp.placeholder = chatPlaceholderState.charIdx > 4
+          ? frase.slice(0, chatPlaceholderState.charIdx)
+          : 'Ex: ';
+
+        if (chatPlaceholderState.charIdx <= 4) {
+          chatPlaceholderState.apagando = false;
+          chatPlaceholderState.idx = (chatPlaceholderState.idx + 1) % chatPlaceholderLista.length;
+          chatPlaceholderState.charIdx = 4;
+          chatPlaceholderTimer = setTimeout(tick, 320);
+        } else {
+          chatPlaceholderTimer = setTimeout(tick, 22);
+        }
+      }
+    };
+
+    chatPlaceholderState = { idx: 0, charIdx: 4, apagando: false };
+    inp.placeholder = 'Ex: ';
+    chatPlaceholderTimer = setTimeout(tick, 350);
+  }
+
   async function carregarChipsAssistente() {
     const wrap = document.getElementById('assistChips');
     if (!wrap) return;
     try {
       const chips = await StocklyAPI.request('/assistente/chips');
+      atualizarSugestoesPlaceholderChat(chips);
       const limite = window.innerWidth <= 576 ? 2 : 3;
       const selecionados = (Array.isArray(chips) ? chips : []).slice(0, limite);
 
