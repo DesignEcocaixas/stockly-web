@@ -43,7 +43,16 @@ window.StocklyApp = (() => {
     'Gerar Excel do estoque geral'
   ];
   let chatPlaceholderTimer = null;
-  let chatPlaceholderState = { idx: 0, charIdx: 0, apagando: false };
+  let chatPlaceholderFila = [];
+  let chatPlaceholderUltima = '';
+  let chatPlaceholderCarregado = false;
+  let chatPlaceholderState = {
+    frase: '',
+    charIdx: 4,
+    fase: 'digitando', // 'digitando' | 'pausa_cheia' | 'apagando' | 'pausa_vazia'
+    piscadasRestantes: 0,
+    cursorVisivel: true
+  };
   let historicoChatCarregado = false;
 
   const escAttr = (str = '') =>
@@ -2278,6 +2287,7 @@ window.StocklyApp = (() => {
     offcanvasAssist.show();
     carregarAssistente();
     carregarChipsAssistente();
+    carregarFrasesPlaceholderChat();
   }
 
   async function carregarHistoricoChat() {
@@ -2332,24 +2342,67 @@ window.StocklyApp = (() => {
     wrap.classList.toggle('is-hidden', esconder);
   }
 
-  function atualizarSugestoesPlaceholderChat(chips = []) {
-    const base = [
-      'Qual chapa faz a caixa MALETA GG?',
-      'Quantas chapas faz a CX RETANGULAR M?',
-      'Qual a medida da chapa N45 CONJUGADA?',
-      'Quais itens estão sem estoque?',
-      'Gerar Excel do estoque geral'
-    ];
-    const dinamicas = (Array.isArray(chips) ? chips : [])
-      .map(c => String(c?.pergunta || '').trim())
-      .filter(Boolean);
+  function embaralharArray(lista = []) {
+    const arr = [...lista];
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
 
-    const unicas = Array.from(new Set([...dinamicas, ...base]));
-    if (unicas.length) {
-      chatPlaceholderLista = unicas;
-      if (chatPlaceholderState.idx >= unicas.length) {
-        chatPlaceholderState = { idx: 0, charIdx: 0, apagando: false };
+  function proximaFrasePlaceholder() {
+    if (!chatPlaceholderFila.length) {
+      const novaFila = embaralharArray(chatPlaceholderLista);
+      // Evita repetir imediatamente a última frase exibida no ciclo anterior
+      if (novaFila.length > 1 && novaFila[0] === chatPlaceholderUltima) {
+        [novaFila[0], novaFila[1]] = [novaFila[1], novaFila[0]];
       }
+      chatPlaceholderFila = novaFila;
+    }
+    const proxima = chatPlaceholderFila.shift() || 'Qual chapa faz a caixa MALETA GG?';
+    chatPlaceholderUltima = proxima;
+    return `Ex: ${proxima}`;
+  }
+
+  function atualizarSugestoesPlaceholderChat(novasFrases = []) {
+    const extraidas = (Array.isArray(novasFrases) ? novasFrases : [])
+      .map(item => String(typeof item === 'string' ? item : (item?.pergunta || '')).trim())
+      .filter(f => f.length >= 8);
+
+    if (!extraidas.length) return;
+
+    const vistas = new Set(chatPlaceholderLista.map(f => f.toLowerCase()));
+    let adicionou = false;
+    for (const f of extraidas) {
+      const k = f.toLowerCase();
+      if (!vistas.has(k)) {
+        vistas.add(k);
+        chatPlaceholderLista.push(f);
+        adicionou = true;
+      }
+    }
+
+    if (adicionou) {
+      // Mistura as novas frases aprendidas na fila atual sem repetir a última
+      chatPlaceholderFila = embaralharArray(
+        chatPlaceholderLista.filter(f => f !== chatPlaceholderUltima)
+      );
+    }
+  }
+
+  async function carregarFrasesPlaceholderChat() {
+    try {
+      const frases = await StocklyAPI.request('/assistente/frases-placeholder');
+      if (Array.isArray(frases) && frases.length) {
+        chatPlaceholderLista = frases;
+        chatPlaceholderFila = embaralharArray(
+          frases.filter(f => f !== chatPlaceholderUltima)
+        );
+        chatPlaceholderCarregado = true;
+      }
+    } catch (err) {
+      console.warn('Aviso ao carregar frases dinâmicas do chat:', err.message);
     }
   }
 
@@ -2366,50 +2419,97 @@ window.StocklyApp = (() => {
     const offEl = document.getElementById('offcanvasAssistente');
     if (!inp || !chatPlaceholderLista.length) return;
 
+    if (!chatPlaceholderCarregado) {
+      carregarFrasesPlaceholderChat();
+    }
+
+    // Sempre pega uma frase nova da fila embaralhada ao abrir o chat
+    chatPlaceholderState = {
+      frase: proximaFrasePlaceholder(),
+      charIdx: 4,
+      fase: 'digitando',
+      piscadasRestantes: 0,
+      cursorVisivel: true
+    };
+    inp.placeholder = 'Ex: |';
+
     const tick = () => {
       if (!offEl?.classList.contains('show')) {
         chatPlaceholderTimer = null;
         return;
       }
 
-      // Se o usuário estiver digitando, aguarda sem mexer no input
       if (inp.value.trim().length > 0) {
-        chatPlaceholderTimer = setTimeout(tick, 600);
+        chatPlaceholderTimer = setTimeout(tick, 700);
         return;
       }
 
-      const frase = `Ex: ${chatPlaceholderLista[chatPlaceholderState.idx]}`;
+      const st = chatPlaceholderState;
 
-      if (!chatPlaceholderState.apagando) {
-        chatPlaceholderState.charIdx++;
-        inp.placeholder = frase.slice(0, chatPlaceholderState.charIdx);
+      if (st.fase === 'digitando') {
+        st.charIdx++;
+        inp.placeholder = `${st.frase.slice(0, st.charIdx)}|`;
 
-        if (chatPlaceholderState.charIdx >= frase.length) {
-          chatPlaceholderState.apagando = true;
-          chatPlaceholderTimer = setTimeout(tick, 2400);
+        if (st.charIdx >= st.frase.length) {
+          st.fase = 'pausa_cheia';
+          st.piscadasRestantes = 8; // ~4,2s piscando o cursor antes de apagar
+          st.cursorVisivel = true;
+          chatPlaceholderTimer = setTimeout(tick, 520);
         } else {
-          chatPlaceholderTimer = setTimeout(tick, 42);
+          // Pequena variação no ritmo para parecer digitação humana
+          const velocidade = 48 + Math.floor(Math.random() * 38);
+          chatPlaceholderTimer = setTimeout(tick, velocidade);
         }
+        return;
+      }
+
+      if (st.fase === 'pausa_cheia') {
+        st.cursorVisivel = !st.cursorVisivel;
+        inp.placeholder = `${st.frase}${st.cursorVisivel ? '|' : ''}`;
+        st.piscadasRestantes--;
+
+        if (st.piscadasRestantes <= 0) {
+          st.fase = 'apagando';
+          chatPlaceholderTimer = setTimeout(tick, 180);
+        } else {
+          chatPlaceholderTimer = setTimeout(tick, 520);
+        }
+        return;
+      }
+
+      if (st.fase === 'apagando') {
+        st.charIdx--;
+        const trecho = st.charIdx > 4 ? st.frase.slice(0, st.charIdx) : 'Ex: ';
+        inp.placeholder = `${trecho}|`;
+
+        if (st.charIdx <= 4) {
+          st.fase = 'pausa_vazia';
+          st.piscadasRestantes = 3; // ~1,3s piscando antes da próxima sugestão
+          st.cursorVisivel = true;
+          chatPlaceholderTimer = setTimeout(tick, 440);
+        } else {
+          chatPlaceholderTimer = setTimeout(tick, 28);
+        }
+        return;
+      }
+
+      // fase === 'pausa_vazia'
+      st.cursorVisivel = !st.cursorVisivel;
+      inp.placeholder = `Ex: ${st.cursorVisivel ? '|' : ''}`;
+      st.piscadasRestantes--;
+
+      if (st.piscadasRestantes <= 0) {
+        st.frase = proximaFrasePlaceholder();
+        st.charIdx = 4;
+        st.fase = 'digitando';
+        st.cursorVisivel = true;
+        chatPlaceholderTimer = setTimeout(tick, 220);
       } else {
-        chatPlaceholderState.charIdx--;
-        inp.placeholder = chatPlaceholderState.charIdx > 4
-          ? frase.slice(0, chatPlaceholderState.charIdx)
-          : 'Ex: ';
-
-        if (chatPlaceholderState.charIdx <= 4) {
-          chatPlaceholderState.apagando = false;
-          chatPlaceholderState.idx = (chatPlaceholderState.idx + 1) % chatPlaceholderLista.length;
-          chatPlaceholderState.charIdx = 4;
-          chatPlaceholderTimer = setTimeout(tick, 320);
-        } else {
-          chatPlaceholderTimer = setTimeout(tick, 22);
-        }
+        chatPlaceholderTimer = setTimeout(tick, 440);
       }
     };
 
-    chatPlaceholderState = { idx: 0, charIdx: 4, apagando: false };
-    inp.placeholder = 'Ex: ';
-    chatPlaceholderTimer = setTimeout(tick, 350);
+    chatPlaceholderTimer = setTimeout(tick, 450);
   }
 
   async function carregarChipsAssistente() {
