@@ -1550,6 +1550,51 @@ h1, h2, h3, h4, h5, .font-display {
   }
 }
 
+/* ===== CHIPS DA LEILA: COMPACTOS E COM SHOW/HIDE DINÂMICO ===== */
+#assistChips.stk-assist-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  max-height: 76px;
+  opacity: 1;
+  overflow: hidden;
+  transition: max-height 0.22s ease, opacity 0.18s ease, margin 0.22s ease;
+}
+
+#assistChips.stk-assist-chips.is-hidden {
+  max-height: 0 !important;
+  opacity: 0;
+  margin-bottom: 0 !important;
+  pointer-events: none;
+}
+
+#assistChips .stk-chip {
+  flex: 0 0 auto;
+  width: auto !important;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  line-height: 1.2;
+}
+
+@media (max-width: 576px) {
+  #assistChips.stk-assist-chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    max-height: 40px;
+  }
+
+  #assistChips .stk-chip {
+    font-size: 0.74rem;
+    padding: 5px 10px;
+  }
+}
+
 @keyframes stk-step-fade {
   0%   { opacity: 1; }
   100% { opacity: 0.2; }

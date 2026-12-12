@@ -288,6 +288,7 @@ window.StocklyApp = (() => {
       });
     });
     document.getElementById('formChatAssist')?.addEventListener('submit', enviarPerguntaChat);
+    document.getElementById('chatInput')?.addEventListener('input', atualizarVisibilidadeChips);
     document.getElementById('formEnsinarTermo')?.addEventListener('submit', salvarSinonimo);
     document.getElementById('formEnsinarChapa')?.addEventListener('submit', salvarChapaCaixas);
     document.getElementById('ensinarTipo')?.addEventListener('change', atualizarSugestoesDestino);
@@ -2309,18 +2310,31 @@ window.StocklyApp = (() => {
     }
   }
 
+  function atualizarVisibilidadeChips() {
+    const wrap = document.getElementById('assistChips');
+    if (!wrap) return;
+    const inp = document.getElementById('chatInput');
+    const temTexto = Boolean(inp && inp.value.trim().length > 0);
+    const jaConversou = Boolean(document.querySelector('#chatMessages .stk-msg.user'));
+    const esconder = temTexto || jaConversou || !wrap.children.length;
+    wrap.classList.toggle('is-hidden', esconder);
+  }
+
   async function carregarChipsAssistente() {
     const wrap = document.getElementById('assistChips');
     if (!wrap) return;
     try {
       const chips = await StocklyAPI.request('/assistente/chips');
+      const limite = window.innerWidth <= 576 ? 2 : 3;
+      const selecionados = (Array.isArray(chips) ? chips : []).slice(0, limite);
+
       const iconeOrigem = {
         frequente: 'ph-fire text-warning',
         alerta: 'ph-warning-circle text-danger',
         padrao: 'ph-brain text-success',
         base: 'ph-sparkle text-primary'
       };
-      wrap.innerHTML = chips.map(c => `
+      wrap.innerHTML = selecionados.map(c => `
         <button type="button" class="stk-chip d-inline-flex align-items-center gap-1"
           onclick="StocklyApp.perguntarRapido('${escAttr(c.pergunta)}')"
           title="${escAttr(c.pergunta)}">
@@ -2328,6 +2342,8 @@ window.StocklyApp = (() => {
           <span>${escHtml(c.label)}</span>
         </button>
       `).join('');
+
+      atualizarVisibilidadeChips();
     } catch (err) {
       console.warn('Aviso ao carregar chips:', err.message);
     }
@@ -2692,6 +2708,7 @@ window.StocklyApp = (() => {
     userBubble.textContent = pergunta;
     feed.appendChild(userBubble);
     inp.value = '';
+    atualizarVisibilidadeChips();
 
     const typingBubble = criarBolhaDigitando();
     feed.appendChild(typingBubble);
