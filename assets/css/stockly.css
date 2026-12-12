@@ -1441,6 +1441,115 @@ h1, h2, h3, h4, h5, .font-display {
   transform: translateX(2px);
 }
 
+/* ===== CHAT LEILA: LAYOUT FLEX RESPONSIVO (MOBILE & DESKTOP) ===== */
+.stk-assist-offcanvas {
+  height: 100vh;
+  height: 100dvh;
+  max-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.stk-assist-offcanvas .offcanvas-header {
+  flex: 0 0 auto;
+}
+
+#assistenteBody {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+#assistTabs {
+  flex: 0 0 auto;
+}
+
+#assistenteBody > .tab-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+#assistTabSugestoes.active {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+#assistTabChat.active {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+#assistChatContainer.stk-chat-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100% !important;
+  max-height: none !important;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.stk-assist-chips {
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+}
+
+#chatMessages.stk-chat-messages {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: auto !important;
+  max-height: none !important;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+#formChatAssist {
+  flex: 0 0 auto;
+  background: #f8fafc;
+  padding-bottom: max(4px, env(safe-area-inset-bottom));
+}
+
+@media (max-width: 576px) {
+  .stk-assist-offcanvas {
+    width: 100vw !important;
+    max-width: 100vw !important;
+  }
+
+  #assistenteBody {
+    padding: 10px 12px !important;
+  }
+
+  #assistTabs {
+    margin-bottom: 8px !important;
+  }
+
+  /* Chips em 1 linha rolável no mobile para não roubar altura do chat */
+  .stk-assist-chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    scrollbar-width: none;
+  }
+
+  .stk-assist-chips::-webkit-scrollbar {
+    display: none;
+  }
+
+  .stk-assist-chips > * {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+}
+
 @keyframes stk-step-fade {
   0%   { opacity: 1; }
   100% { opacity: 0.2; }

@@ -244,6 +244,9 @@ window.StocklyApp = (() => {
     });
 
     // Filtros e formulários — Estoque e Compras
+    document.getElementById('filtroEstoqueCategoria')?.addEventListener('change', (e) => {
+      selecionarCategoriaEstoque(e.target.value);
+    });
     ['filtroQualidade', 'filtroAlerta'].forEach(id => {
       document.getElementById(id)?.addEventListener('change', loadEstoque);
     });
@@ -362,7 +365,7 @@ window.StocklyApp = (() => {
       } else if (estoqueCategoriaAtiva && !meta.categorias.some(c => c.slug === estoqueCategoriaAtiva)) {
         estoqueCategoriaAtiva = '';
       }
-      renderEstoquePills();
+      renderSelectCategoriaEstoque();
       atualizarFiltrosPorCategoriaEstoque();
 
       document.getElementById('pedCategoria').innerHTML =
@@ -850,44 +853,15 @@ window.StocklyApp = (() => {
   }
 
   // ==================== ESTOQUE ====================
-  function iconeCategoriaEstoque(slug = '') {
-    const s = String(slug).toLowerCase();
-    if (s === 'chapas') return 'ph-stack';
-    if (s.includes('tinta')) return 'ph-paint-bucket';
-    if (s.includes('fita')) return 'ph-tape';
-    if (s.includes('stretch') || s.includes('filme')) return 'ph-scroll';
-    if (s.includes('cola') || s.includes('adesivo')) return 'ph-drop';
-    if (s.includes('cliche') || s.includes('faca')) return 'ph-scissors';
-    return 'ph-package';
-  }
+  function renderSelectCategoriaEstoque() {
+    const sel = document.getElementById('filtroEstoqueCategoria');
+    if (!sel) return;
 
-  function renderEstoquePills() {
-    const wrap = document.getElementById('estoqueCategoriaPills');
-    if (!wrap) return;
+    sel.innerHTML =
+      meta.categorias.map(c => `<option value="${escAttr(c.slug)}">${escHtml(c.nome)}</option>`).join('') +
+      `<option value="">Todas as Categorias</option>`;
 
-    const pills = [
-      ...meta.categorias.map(c => ({
-        slug: c.slug,
-        nome: c.nome,
-        icone: iconeCategoriaEstoque(c.slug)
-      })),
-      { slug: '', nome: 'Todos', icone: 'ph-squares-four' }
-    ];
-
-    wrap.innerHTML = pills.map(p => {
-      const ativo = estoqueCategoriaAtiva === p.slug;
-      return `
-        <li class="nav-item">
-          <button type="button"
-            class="nav-link btn-sm d-flex align-items-center gap-1 ${ativo ? 'active' : ''}"
-            data-cat-slug="${escAttr(p.slug)}"
-            onclick="StocklyApp.selecionarCategoriaEstoque('${escAttr(p.slug)}')">
-            <i class="ph ${p.icone}"></i>
-            <span>${escHtml(p.nome)}</span>
-          </button>
-        </li>
-      `;
-    }).join('');
+    sel.value = estoqueCategoriaAtiva;
   }
 
   function atualizarFiltrosPorCategoriaEstoque() {
@@ -913,9 +887,8 @@ window.StocklyApp = (() => {
 
   function selecionarCategoriaEstoque(slug = '') {
     estoqueCategoriaAtiva = slug;
-    document.querySelectorAll('#estoqueCategoriaPills .nav-link').forEach(btn => {
-      btn.classList.toggle('active', (btn.dataset.catSlug || '') === slug);
-    });
+    const sel = document.getElementById('filtroEstoqueCategoria');
+    if (sel) sel.value = slug;
     atualizarFiltrosPorCategoriaEstoque();
     loadEstoque();
   }
