@@ -3256,6 +3256,16 @@ window.StocklyApp = (() => {
     modalEnsinar.show();
   }
 
+  function adicionarAgradecimentoChat(texto) {
+    const feed = document.getElementById('chatMessages');
+    if (!feed || !texto) return;
+    const bubble = document.createElement('div');
+    bubble.className = 'stk-msg bot';
+    bubble.innerHTML = `<div>${formatarTextoBot(texto)}</div>`;
+    feed.appendChild(bubble);
+    feed.scrollTop = feed.scrollHeight;
+  }
+
   async function salvarSinonimo(e) {
     e.preventDefault();
     const origem = document.getElementById('ensinarOrigem').value.trim();
@@ -3285,6 +3295,7 @@ window.StocklyApp = (() => {
       });
       modalEnsinar.hide();
       StocklyUI.toast(res.message || 'Palavras-chave aprendidas globalmente!', 'success');
+      if (res.agradecimento_chat) adicionarAgradecimentoChat(res.agradecimento_chat);
       carregarChipsAssistente();
     } catch (err) {
       StocklyUI.toast(err.message, 'error');
@@ -3323,6 +3334,7 @@ window.StocklyApp = (() => {
       });
       modalEnsinarChapa.hide();
       StocklyUI.toast(res.message || 'Modelos da chapa salvos!', 'success');
+      if (res.agradecimento_chat) adicionarAgradecimentoChat(res.agradecimento_chat);
     } catch (err) {
       StocklyUI.toast(err.message, 'error');
     } finally {
@@ -3468,6 +3480,7 @@ window.StocklyApp = (() => {
 
       modalFeedbackLeila.hide();
       StocklyUI.toast(res.message || 'Aprendizado salvo com sucesso!', 'success');
+      if (res.agradecimento_chat) adicionarAgradecimentoChat(res.agradecimento_chat);
       carregarChipsAssistente();
     } catch (err) {
       StocklyUI.toast(err.message, 'error');
