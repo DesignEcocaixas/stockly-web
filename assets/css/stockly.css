@@ -1647,6 +1647,35 @@ tr.stk-row-clickable:hover > td {
   100% { opacity: 0.2; }
 }
 
+/* ===== MODAL RELATÓRIO DE COMPRAS (CHECKLIST DE PEDIDOS) ===== */
+.stk-rel-ped-list {
+  max-height: 270px;
+  overflow-y: auto;
+  background: #ffffff;
+}
+
+.stk-rel-ped-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-bottom: 1px solid #f1f5f9;
+  cursor: pointer;
+  transition: background-color 0.14s ease;
+}
+
+.stk-rel-ped-item:last-child {
+  border-bottom: 0;
+}
+
+.stk-rel-ped-item:hover {
+  background: #f8fafc;
+}
+
+.stk-rel-ped-item.is-selected {
+  background: #ecfdf5;
+}
+
 @keyframes stk-step-fade {
   0%   { opacity: 1; }
   100% { opacity: 0.2; }

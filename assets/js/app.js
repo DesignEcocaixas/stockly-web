@@ -23,6 +23,8 @@ window.StocklyApp = (() => {
   let modalRec = null;
   let modalNovoPed = null;
   let modalDetalhePedido = null;
+  let modalRelatorioCompras = null;
+  const relatorioPedidosSel = new Set();
   let modalForn = null;
   let modalInsumo = null;
   let modalKpi = null;
@@ -224,6 +226,9 @@ window.StocklyApp = (() => {
     modalRec = initModal('#modalRecebimento');
     modalNovoPed = initModal('#modalNovoPedido');
     modalDetalhePedido = initModal('#modalDetalhePedido');
+    modalRelatorioCompras = initModal('#modalRelatorioCompras');
+    document.getElementById('relPedBusca')?.addEventListener('input', renderListaRelatorioCompras);
+    document.getElementById('relPedStatus')?.addEventListener('change', renderListaRelatorioCompras);
     modalForn = initModal('#modalFornecedor');
     modalInsumo = initModal('#modalInsumo');
     modalKpi = initModal('#modalDetalheKpi');
@@ -289,7 +294,7 @@ window.StocklyApp = (() => {
     document.getElementById('envioInputImgs')?.addEventListener('change', onSelecionarImagensEnvio);
     document.getElementById('envioEditor')?.addEventListener('paste', onColarImagemEditor);
 
-    document.getElementById('btnAddLinhaPedido').addEventListener('click', addLinhaPedido);
+    document.getElementById('btnAddLinhaPedido').addEventListener('click', () => addLinhaPedido());
     document.getElementById('pedCategoria').addEventListener('change', () => {
       document.getElementById('linhasPedido').innerHTML = '';
       addLinhaPedido();
@@ -346,7 +351,7 @@ window.StocklyApp = (() => {
   }
 
   function switchView(view) {
-    document.querySelectorAll('#sidebarNav .stk-nav-btn').forEach(b => {
+    document.querySelectorAll('#sidebarNav .stk-nav-btn, #mobileNavList .stk-nav-btn').forEach(b => {
       b.classList.toggle('active', b.dataset.view === view);
     });
     document.querySelectorAll('.stk-view').forEach(s => {
@@ -359,15 +364,26 @@ window.StocklyApp = (() => {
   }
 
   function resetNovoPedidoForm() {
+    const inpId = document.getElementById('pedId');
     const selCat = document.getElementById('pedCategoria');
     const selForn = document.getElementById('pedFornecedor');
     const inpData = document.getElementById('pedData');
     const inpPrev = document.getElementById('pedPrevisao');
+    const inpObs = document.getElementById('pedObservacao');
+    const titulo = document.getElementById('novoPedidoTitulo');
+    const btnSalvar = document.getElementById('btnSalvarPedido');
 
-    if (selCat) selCat.value = '';
+    if (inpId) inpId.value = '';
+    if (titulo) titulo.textContent = 'Novo Pedido de Compra';
+    if (btnSalvar) btnSalvar.textContent = 'Salvar Pedido';
+    if (selCat) {
+      selCat.value = '';
+      selCat.disabled = false;
+    }
     if (selForn) selForn.value = '';
     if (inpData) inpData.value = new Date().toISOString().slice(0, 10);
     if (inpPrev) inpPrev.value = '';
+    if (inpObs) inpObs.value = '';
 
     const wrap = document.getElementById('linhasPedido');
     if (wrap) {
@@ -1447,6 +1463,10 @@ window.StocklyApp = (() => {
 
     document.getElementById('detPedAcoesEsquerda').innerHTML = `
       ${!cancelado ? `
+        <button type="button" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1"
+          onclick="StocklyApp.editarDoDetalhePedido(${p.id})">
+          <i class="ph ph-pencil-simple"></i> Editar Pedido
+        </button>
         <button type="button" class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1"
           onclick="StocklyApp.enviarDoDetalhePedido(${p.id})">
           <i class="ph ph-paper-plane-tilt"></i> Enviar ao Fornecedor
@@ -1475,6 +1495,46 @@ window.StocklyApp = (() => {
   function enviarDoDetalhePedido(pedidoId) {
     modalDetalhePedido?.hide();
     abrirModalEnvioPorId(pedidoId);
+  }
+
+  function editarDoDetalhePedido(pedidoId) {
+    modalDetalhePedido?.hide();
+    abrirEditarPedido(pedidoId);
+  }
+
+  function abrirEditarPedido(pedidoId) {
+    const p = comprasCache.find(x => x.id === pedidoId);
+    if (!p || !modalNovoPed) return;
+    if (p.status === 'CANCELADO') {
+      return StocklyUI.toast('Não é possível editar um pedido cancelado.', 'warning');
+    }
+
+    const codigo = p.codigo_pedido || '#' + p.id;
+    const itens = p.itens || [];
+    const temRecebimento = itens.some(it => Number(it.qtd_recebida || 0) > 0);
+
+    document.getElementById('pedId').value = String(p.id);
+    document.getElementById('novoPedidoTitulo').textContent = `Editar Pedido ${codigo}`;
+    document.getElementById('btnSalvarPedido').textContent = 'Salvar Alterações';
+
+    const selCat = document.getElementById('pedCategoria');
+    selCat.value = String(p.categoria_id || '');
+    selCat.disabled = temRecebimento;
+
+    document.getElementById('pedFornecedor').value = String(p.fornecedor_id || '');
+    document.getElementById('pedData').value = String(p.data_pedido || '').slice(0, 10);
+    document.getElementById('pedPrevisao').value = p.previsao_entrega ? String(p.previsao_entrega).slice(0, 10) : '';
+    document.getElementById('pedObservacao').value = p.observacao || '';
+
+    const wrap = document.getElementById('linhasPedido');
+    wrap.innerHTML = '';
+    if (itens.length) {
+      itens.forEach(it => addLinhaPedido(it));
+    } else {
+      addLinhaPedido();
+    }
+
+    modalNovoPed.show();
   }
 
   function cancelarDoDetalhePedido(id, codigo) {
@@ -1533,11 +1593,15 @@ window.StocklyApp = (() => {
     }
   }
 
-  function addLinhaPedido() {
+  function addLinhaPedido(itemExistente = null) {
     const catId = Number(document.getElementById('pedCategoria').value);
     const catObj = meta.categorias.find(c => c.id === catId);
     const insumosCat = catId ? meta.insumos.filter(i => i.categoria_id === catId) : [];
     const placeholderQtd = catObj ? `Quantidade (${catObj.unidade_compra})` : 'Informe a quantidade';
+
+    const qtdRecebida = Number(itemExistente?.qtd_recebida || 0);
+    const travarItem = qtdRecebida > 0;
+    const minQtd = travarItem ? qtdRecebida : 0.01;
 
     const firstOption = catId
       ? `<option value="">Selecione o item</option>`
@@ -1545,29 +1609,43 @@ window.StocklyApp = (() => {
 
     const row = document.createElement('div');
     row.className = 'row g-2 align-items-center linha-pedido';
+    if (itemExistente?.id) row.dataset.itemId = String(itemExistente.id);
+    row.dataset.qtdRecebida = String(qtdRecebida);
+
     row.innerHTML = `
       <div class="col-7">
-        <select class="form-select form-select-sm sel-insumo" required ${catId ? '' : 'disabled'}>
+        <select class="form-select form-select-sm sel-insumo" required ${(!catId || travarItem) ? 'disabled' : ''}>
           ${firstOption}
           ${insumosCat.map(i => `<option value="${i.id}">${i.medida ? i.medida + ' — ' : ''}${i.modelo}${i.material !== 'NA' ? ' (' + i.material + ')' : ''}</option>`).join('')}
         </select>
       </div>
       <div class="col-4">
-        <input type="number" step="0.01" min="0.01" class="form-control form-control-sm inp-qtd" placeholder="${escAttr(placeholderQtd)}" required>
+        <input type="number" step="0.01" min="${minQtd}" class="form-control form-control-sm inp-qtd"
+          placeholder="${escAttr(placeholderQtd)}"
+          value="${itemExistente ? Number(itemExistente.qtd_pedida || '') : ''}"
+          title="${travarItem ? `Já recebido: ${qtdRecebida}` : ''}"
+          required>
       </div>
       <div class="col-1 text-end">
-        <button type="button" class="btn btn-sm btn-link text-danger p-0" onclick="this.closest('.linha-pedido').remove()" title="Remover item">
+        <button type="button" class="btn btn-sm btn-link p-0 ${travarItem ? 'text-secondary opacity-50' : 'text-danger'}"
+          ${travarItem ? 'disabled title="Item já possui recebimento registrado"' : 'onclick="this.closest(\'.linha-pedido\').remove()" title="Remover item"'}>
           <i class="ph ph-trash"></i>
         </button>
       </div>
     `;
     document.getElementById('linhasPedido').appendChild(row);
+
+    if (itemExistente?.insumo_id) {
+      row.querySelector('.sel-insumo').value = String(itemExistente.insumo_id);
+    }
   }
 
   async function salvarNovoPedido(e) {
     e.preventDefault();
+    const pedId = Number(document.getElementById('pedId')?.value || 0);
     const categoriaId = Number(document.getElementById('pedCategoria').value);
     const fornecedorId = Number(document.getElementById('pedFornecedor').value);
+    const observacao = document.getElementById('pedObservacao')?.value.trim() || null;
 
     if (!categoriaId) {
       return StocklyUI.toast('Selecione a categoria do pedido.', 'warning');
@@ -1577,6 +1655,7 @@ window.StocklyApp = (() => {
     }
 
     const linhas = Array.from(document.querySelectorAll('#linhasPedido .linha-pedido')).map(r => ({
+      id: r.dataset.itemId ? Number(r.dataset.itemId) : undefined,
       insumo_id: Number(r.querySelector('.sel-insumo').value),
       qtd_pedida: Number(r.querySelector('.inp-qtd').value)
     }));
@@ -1591,8 +1670,27 @@ window.StocklyApp = (() => {
     const dataPedido = document.getElementById('pedData').value;
     const previsaoEntrega = document.getElementById('pedPrevisao').value || null;
 
-    StocklyUI.setLoading('#novoPedidoBody', true);
+    StocklyUI.setLoading('#novoPedidoBody', true, pedId ? 'Salvando alterações...' : 'Salvando pedido...');
     try {
+      if (pedId) {
+        const resEdit = await StocklyAPI.request(`/compras/${pedId}`, {
+          method: 'PUT',
+          body: JSON.stringify({
+            categoria_id: categoriaId,
+            fornecedor_id: fornecedorId,
+            data_pedido: dataPedido,
+            previsao_entrega: previsaoEntrega,
+            observacao,
+            itens: linhas
+          })
+        });
+        modalNovoPed.hide();
+        StocklyUI.toast(resEdit.message || 'Pedido atualizado com sucesso!', 'success');
+        if (!document.getElementById('view-compras').classList.contains('d-none')) await loadCompras();
+        else await loadDashboard();
+        return;
+      }
+
       const criado = await StocklyAPI.request('/compras', {
         method: 'POST',
         body: JSON.stringify({
@@ -1600,6 +1698,7 @@ window.StocklyApp = (() => {
           fornecedor_id: fornecedorId,
           data_pedido: dataPedido,
           previsao_entrega: previsaoEntrega,
+          observacao,
           itens: linhas
         })
       });
@@ -1647,6 +1746,180 @@ window.StocklyApp = (() => {
       StocklyUI.toast(err.message, 'error');
     } finally {
       StocklyUI.setLoading('#novoPedidoBody', false);
+    }
+  }
+
+  // ==================== RELATÓRIO DINÂMICO DE COMPRAS ====================
+  const REL_COMPRAS_COLUNAS = [
+    { key: 'codigo',        label: 'Pedido',        checked: true },
+    { key: 'status',        label: 'Status Pedido', checked: true },
+    { key: 'fornecedor',    label: 'Fornecedor',    checked: true },
+    { key: 'categoria',     label: 'Matéria-prima', checked: true },
+    { key: 'data_pedido',   label: 'Data Pedido',   checked: true },
+    { key: 'previsao',      label: 'Prev. Entrega', checked: true },
+    { key: 'data_entrega',  label: 'Últ. Entrega',  checked: false },
+    { key: 'material',      label: 'Material',      checked: true },
+    { key: 'item',          label: 'Medida / Item', checked: true },
+    { key: 'qtd_pedida',    label: 'Qtd. Pedida',   checked: true },
+    { key: 'qtd_recebida',  label: 'Qtd. Recebida', checked: true },
+    { key: 'qtd_pendente',  label: 'Falta Receber', checked: true },
+    { key: 'status_item',   label: 'Status Item',   checked: true },
+    { key: 'notas_fiscais', label: 'Notas Fiscais', checked: true },
+    { key: 'observacao',    label: 'Observação',    checked: false }
+  ];
+
+  function abrirModalRelatorioCompras() {
+    if (!modalRelatorioCompras) return;
+
+    // Pré-seleciona os pedidos visíveis pelos filtros atuais da tela Compras
+    const filtradosTela = filtrarCompras();
+    relatorioPedidosSel.clear();
+    filtradosTela.forEach(p => relatorioPedidosSel.add(p.id));
+
+    document.getElementById('relPedBusca').value = '';
+    document.getElementById('relPedStatus').value = '';
+
+    const colWrap = document.getElementById('relColunasWrap');
+    if (colWrap && !colWrap.children.length) {
+      colWrap.innerHTML = REL_COMPRAS_COLUNAS.map(c => `
+        <label class="form-check form-check-inline small mb-0 bg-white border rounded-pill px-2 py-1">
+          <input class="form-check-input ms-0 me-1 rel-col-check" type="checkbox" value="${c.key}" ${c.checked ? 'checked' : ''}>
+          <span>${escHtml(c.label)}</span>
+        </label>
+      `).join('');
+    }
+
+    renderListaRelatorioCompras();
+    modalRelatorioCompras.show();
+  }
+
+  function obterPedidosFiltradosModalRelatorio() {
+    const termo = (document.getElementById('relPedBusca')?.value || '').trim().toLowerCase();
+    const status = document.getElementById('relPedStatus')?.value || '';
+
+    return comprasCache.filter(p => {
+      if (status && p.status !== status) return false;
+      if (termo) {
+        const itensTxt = (p.itens || []).map(i => `${i.medida || ''} ${i.modelo}`).join(' ');
+        const texto = `${p.codigo_pedido || '#' + p.id} ${p.fornecedor} ${p.categoria} ${itensTxt}`.toLowerCase();
+        if (!texto.includes(termo)) return false;
+      }
+      return true;
+    });
+  }
+
+  function atualizarContadorRelatorioCompras() {
+    const el = document.getElementById('relPedContador');
+    if (!el) return;
+    const qtd = relatorioPedidosSel.size;
+    el.textContent = `${qtd} ${qtd === 1 ? 'selecionado' : 'selecionados'}`;
+  }
+
+  function renderListaRelatorioCompras() {
+    const wrap = document.getElementById('relPedLista');
+    const infoEl = document.getElementById('relPedInfoFiltro');
+    if (!wrap) return;
+
+    const lista = obterPedidosFiltradosModalRelatorio();
+    if (infoEl) {
+      infoEl.textContent = `Exibindo ${lista.length} de ${comprasCache.length} pedido(s)`;
+    }
+
+    wrap.innerHTML = lista.length ? lista.map(p => {
+      const checked = relatorioPedidosSel.has(p.id);
+      const codigo = p.codigo_pedido || '#' + p.id;
+      const itens = p.itens || [];
+      return `
+        <label class="stk-rel-ped-item ${checked ? 'is-selected' : ''}">
+          <input type="checkbox" class="form-check-input mt-0 flex-shrink-0"
+            ${checked ? 'checked' : ''}
+            onchange="StocklyApp.alternarSelecaoPedidoRelatorio(${p.id}, this.checked)">
+          <div class="min-w-0 flex-grow-1">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-1">
+              <div class="small fw-semibold text-dark text-truncate">
+                ${escHtml(codigo)} — ${escHtml(p.fornecedor)}
+              </div>
+              ${statusPedidoBadge(p.status)}
+            </div>
+            <div class="text-secondary" style="font-size:0.74rem;">
+              ${escHtml(p.categoria)} • ${itens.length} ${itens.length === 1 ? 'item' : 'itens'} • Pedido em ${fmtDataBR(p.data_pedido) || '-'}
+            </div>
+          </div>
+        </label>
+      `;
+    }).join('') : `<div class="p-4 text-center text-secondary small">Nenhum pedido encontrado.</div>`;
+
+    atualizarContadorRelatorioCompras();
+  }
+
+  function alternarSelecaoPedidoRelatorio(pedidoId, marcado) {
+    if (marcado) relatorioPedidosSel.add(pedidoId);
+    else relatorioPedidosSel.delete(pedidoId);
+    renderListaRelatorioCompras();
+  }
+
+  function marcarTodosRelatorioCompras(marcar) {
+    const visiveis = obterPedidosFiltradosModalRelatorio();
+    visiveis.forEach(p => {
+      if (marcar) relatorioPedidosSel.add(p.id);
+      else relatorioPedidosSel.delete(p.id);
+    });
+    renderListaRelatorioCompras();
+  }
+
+  async function gerarRelatorioCompras(formato) {
+    const pedidoIds = Array.from(relatorioPedidosSel);
+    if (!pedidoIds.length) {
+      return StocklyUI.toast('Marque pelo menos 1 pedido para gerar o relatório.', 'warning');
+    }
+
+    const colunas = Array.from(document.querySelectorAll('#relColunasWrap .rel-col-check:checked'))
+      .map(el => el.value);
+    if (!colunas.length) {
+      return StocklyUI.toast('Selecione pelo menos 1 coluna para o relatório.', 'warning');
+    }
+
+    const incluirRecebimentos = Boolean(document.getElementById('relIncluirRecebimentos')?.checked);
+
+    StocklyUI.setLoading('#relComprasBody', true, `Gerando ${formato.toUpperCase()}...`);
+    try {
+      const token = StocklyAPI.getToken();
+      const res = await fetch(`${window.STOCKLY_CONFIG.API_BASE_URL}/compras/relatorio`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        },
+        body: JSON.stringify({
+          formato,
+          pedido_ids: pedidoIds,
+          colunas,
+          incluir_recebimentos: incluirRecebimentos
+        })
+      });
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || 'Falha ao gerar relatório de compras.');
+      }
+
+      const blob = await res.blob();
+      const ext = formato === 'excel' ? 'xlsx' : 'pdf';
+      const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `stockly-compras-${stamp}.${ext}`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+
+      StocklyUI.toast(`Relatório ${formato.toUpperCase()} gerado com ${pedidoIds.length} pedido(s)!`, 'success');
+    } catch (err) {
+      StocklyUI.toast(err.message, 'error');
+    } finally {
+      StocklyUI.setLoading('#relComprasBody', false);
     }
   }
 
@@ -3256,8 +3529,13 @@ window.StocklyApp = (() => {
     abrirDetalhePedido,
     abrirRecebimentoDoDetalhePedido,
     enviarDoDetalhePedido,
+    editarDoDetalhePedido,
     cancelarDoDetalhePedido,
     excluirDoDetalhePedido,
+    abrirModalRelatorioCompras,
+    alternarSelecaoPedidoRelatorio,
+    marcarTodosRelatorioCompras,
+    gerarRelatorioCompras,
     loadSuprimentos,
     loadMovimentacoes,
     abrirAjuste,
