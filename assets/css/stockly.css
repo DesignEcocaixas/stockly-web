@@ -1595,6 +1595,58 @@ h1, h2, h3, h4, h5, .font-display {
   }
 }
 
+/* ===== LINHAS DE TABELA CLICÁVEIS ===== */
+tr.stk-row-clickable {
+  cursor: pointer;
+  transition: background-color 0.14s ease;
+}
+
+tr.stk-row-clickable:hover > td {
+  background-color: rgba(16, 185, 129, 0.06);
+}
+
+/* ===== ACTIVITY INDICATOR (ESTILO APPLE) PARA BOTÕES ===== */
+.stk-btn-spinner {
+  position: relative;
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.stk-btn-spinner span {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 2px;
+  height: 5px;
+  margin-left: -1px;
+  margin-top: -8px;
+  border-radius: 1px;
+  background: currentColor;
+  transform-origin: 1px 8px;
+  opacity: 0.25;
+  animation: stkBtnSpinFade 0.96s linear infinite;
+}
+
+.stk-btn-spinner span:nth-child(1)  { transform: rotate(0deg);   animation-delay: -0.88s; }
+.stk-btn-spinner span:nth-child(2)  { transform: rotate(30deg);  animation-delay: -0.80s; }
+.stk-btn-spinner span:nth-child(3)  { transform: rotate(60deg);  animation-delay: -0.72s; }
+.stk-btn-spinner span:nth-child(4)  { transform: rotate(90deg);  animation-delay: -0.64s; }
+.stk-btn-spinner span:nth-child(5)  { transform: rotate(120deg); animation-delay: -0.56s; }
+.stk-btn-spinner span:nth-child(6)  { transform: rotate(150deg); animation-delay: -0.48s; }
+.stk-btn-spinner span:nth-child(7)  { transform: rotate(180deg); animation-delay: -0.40s; }
+.stk-btn-spinner span:nth-child(8)  { transform: rotate(210deg); animation-delay: -0.32s; }
+.stk-btn-spinner span:nth-child(9)  { transform: rotate(240deg); animation-delay: -0.24s; }
+.stk-btn-spinner span:nth-child(10) { transform: rotate(270deg); animation-delay: -0.16s; }
+.stk-btn-spinner span:nth-child(11) { transform: rotate(300deg); animation-delay: -0.08s; }
+.stk-btn-spinner span:nth-child(12) { transform: rotate(330deg); animation-delay: 0s; }
+
+@keyframes stkBtnSpinFade {
+  0%   { opacity: 1; }
+  100% { opacity: 0.2; }
+}
+
 @keyframes stk-step-fade {
   0%   { opacity: 1; }
   100% { opacity: 0.2; }

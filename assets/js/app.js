@@ -425,7 +425,7 @@ window.StocklyApp = (() => {
   function renderLinhaEstoque(item) {
     const chapa = isItemChapa(item);
     return `
-      <tr>
+      <tr class="stk-row-clickable" onclick="StocklyApp.abrirAjuste(${item.estoque_id})" title="Clique para ajustar o estoque">
         <td>
           ${item.material && item.material !== 'NA'
         ? `<span class="badge bg-light text-dark border">${escHtml(item.material)}</span>`
@@ -443,7 +443,8 @@ window.StocklyApp = (() => {
         </td>
         <td>${alertaBadge(item.estado_alerta)}</td>
         <td class="text-end">
-          <button class="btn btn-sm btn-light border" onclick="StocklyApp.abrirAjuste(${item.estoque_id})">
+          <button type="button" class="btn btn-sm btn-light border"
+            onclick="event.stopPropagation(); StocklyApp.abrirAjuste(${item.estoque_id})">
             <i class="ph ph-sliders-horizontal"></i>
           </button>
         </td>
@@ -978,7 +979,7 @@ window.StocklyApp = (() => {
 
   function renderLinhaOutroInsumo(item) {
     return `
-      <tr>
+      <tr class="stk-row-clickable" onclick="StocklyApp.abrirAjuste(${item.estoque_id})" title="Clique para ajustar o estoque">
         <td>
           <div class="fw-semibold">${escHtml(item.modelo || '-')}</div>
           ${item.observacao ? `<div class="text-secondary" style="font-size:0.74rem;">${escHtml(item.observacao)}</div>` : ''}
@@ -994,7 +995,8 @@ window.StocklyApp = (() => {
         </td>
         <td>${alertaBadge(item.estado_alerta)}</td>
         <td class="text-end">
-          <button class="btn btn-sm btn-light border" onclick="StocklyApp.abrirAjuste(${item.estoque_id})">
+          <button type="button" class="btn btn-sm btn-light border"
+            onclick="event.stopPropagation(); StocklyApp.abrirAjuste(${item.estoque_id})">
             <i class="ph ph-sliders-horizontal"></i>
           </button>
         </td>
@@ -1985,17 +1987,19 @@ window.StocklyApp = (() => {
   function renderFornecedores() {
     const tb = document.getElementById('tbFornecedores');
     tb.innerHTML = meta.fornecedores.map(f => `
-      <tr>
+      <tr class="stk-row-clickable" onclick="StocklyApp.abrirModalFornecedor(${f.id})" title="Clique para editar o fornecedor">
         <td class="fw-semibold">${f.nome}</td>
         <td>${f.categoria_principal || '<span class="text-secondary">-</span>'}</td>
         <td>${f.contato || '<span class="text-secondary">-</span>'}</td>
         <td>${f.prazo_medio_dias ? f.prazo_medio_dias + ' dias' : '<span class="text-secondary">-</span>'}</td>
         <td class="text-secondary">${f.observacao || '-'}</td>
         <td class="text-end text-nowrap">
-          <button class="btn btn-sm btn-light border me-1" onclick="StocklyApp.abrirModalFornecedor(${f.id})">
+          <button type="button" class="btn btn-sm btn-light border me-1"
+            onclick="event.stopPropagation(); StocklyApp.abrirModalFornecedor(${f.id})">
             <i class="ph ph-pencil-simple"></i>
           </button>
-          <button class="btn btn-sm btn-light border text-danger" onclick="StocklyApp.desativarFornecedor(${f.id}, '${escAttr(f.nome)}')">
+          <button type="button" class="btn btn-sm btn-light border text-danger"
+            onclick="event.stopPropagation(); StocklyApp.desativarFornecedor(${f.id}, '${escAttr(f.nome)}')">
             <i class="ph ph-trash"></i>
           </button>
         </td>
@@ -2016,7 +2020,7 @@ window.StocklyApp = (() => {
     });
 
     document.getElementById('tbInsumos').innerHTML = filtrados.map(i => `
-      <tr>
+      <tr class="stk-row-clickable" onclick="StocklyApp.abrirModalInsumo(${i.id})" title="Clique para editar o insumo">
         <td>${i.categoria}</td>
         <td>${i.material !== 'NA' ? `<span class="badge bg-light text-dark border">${i.material}</span>` : '-'}</td>
         <td class="fw-semibold">${i.medida || '-'}</td>
@@ -2024,10 +2028,12 @@ window.StocklyApp = (() => {
         <td class="text-secondary">${i.chapa_modelos || '-'}</td>
         <td class="text-secondary">${i.unidade_estoque} / ${i.unidade_compra}</td>
         <td class="text-end text-nowrap">
-          <button class="btn btn-sm btn-light border me-1" onclick="StocklyApp.abrirModalInsumo(${i.id})">
+          <button type="button" class="btn btn-sm btn-light border me-1"
+            onclick="event.stopPropagation(); StocklyApp.abrirModalInsumo(${i.id})">
             <i class="ph ph-pencil-simple"></i>
           </button>
-          <button class="btn btn-sm btn-light border text-danger" onclick="StocklyApp.desativarInsumo(${i.id}, '${escAttr(i.modelo)}')">
+          <button type="button" class="btn btn-sm btn-light border text-danger"
+            onclick="event.stopPropagation(); StocklyApp.desativarInsumo(${i.id}, '${escAttr(i.modelo)}')">
             <i class="ph ph-trash"></i>
           </button>
         </td>

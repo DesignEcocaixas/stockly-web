@@ -15,10 +15,9 @@
   <main class="stk-login-card" id="loginCard">
     <div class="text-center mb-4">
       <div class="mb-3">
-        <img src="assets/img/logo-parcial-fundo-branco.png" alt="Stockly"
-          style="height: 52px; width: auto; object-fit: contain;">
+        <img src="assets/img/logo-completa-azul.png" alt="Stockly"
+          style="height: 44px; width: auto; max-width: 100%; object-fit: contain;">
       </div>
-      <h1 class="h4 mb-1">Acesse sua conta</h1>
       <p class="small text-secondary mb-0">
         Gerencie estoques, compras, logística e suprimentos em um só lugar.
       </p>
@@ -38,7 +37,8 @@
         </button>
       </div>
 
-      <button type="submit" class="btn btn-stockly w-100 py-2">
+      <button type="submit" id="btnLoginSubmit"
+        class="btn btn-stockly w-100 py-2 d-inline-flex align-items-center justify-content-center gap-2">
         Entrar
       </button>
     </form>
@@ -62,6 +62,20 @@
       ico.className = isPass ? 'ph ph-eye-slash fs-5' : 'ph ph-eye fs-5';
     });
 
+    function setLoginBtnLoading(loading) {
+      const btn = document.getElementById('btnLoginSubmit');
+      if (!btn) return;
+      btn.disabled = loading;
+      if (loading) {
+        btn.innerHTML = `
+          <span class="stk-btn-spinner" role="status" aria-hidden="true">${'<span></span>'.repeat(12)}</span>
+          <span>Acessando...</span>
+        `;
+      } else {
+        btn.innerHTML = 'Entrar';
+      }
+    }
+
     document.getElementById('loginForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const login = document.getElementById('loginInput').value.trim();
@@ -71,7 +85,7 @@
         return StocklyUI.toast('Preencha seu usuário e senha.', 'warning');
       }
 
-      StocklyUI.setLoading('#loginCard', true, 'Autenticando...');
+      setLoginBtnLoading(true);
       try {
         const data = await StocklyAPI.request('/auth/login', {
           method: 'POST',
@@ -82,8 +96,7 @@
         setTimeout(() => { window.location.href = 'app.html'; }, 600);
       } catch (err) {
         StocklyUI.toast(err.message, 'error');
-      } finally {
-        StocklyUI.setLoading('#loginCard', false);
+        setLoginBtnLoading(false);
       }
     });
   </script>
