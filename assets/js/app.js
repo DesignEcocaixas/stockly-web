@@ -31,6 +31,7 @@ window.StocklyApp = (() => {
   let modalEnsinar = null;
   let modalEnsinarChapa = null;
   let modalFeedbackLeila = null;
+  let modalImagemLeila = null;
   let modalEnviarPed = null;
   let offcanvasAssist = null;
 
@@ -235,6 +236,7 @@ window.StocklyApp = (() => {
     modalEnsinar = initModal('#modalEnsinarTermo');
     modalEnsinarChapa = initModal('#modalEnsinarChapa');
     modalFeedbackLeila = initModal('#modalFeedbackLeila');
+    modalImagemLeila = initModal('#modalImagemLeila');
     modalEnviarPed = initModal('#modalEnviarPedido');
 
     const offEl = document.querySelector('#offcanvasAssistente');
@@ -2941,6 +2943,87 @@ window.StocklyApp = (() => {
       <div>${formatarTextoBot(data.resposta || '')}</div>
     `;
 
+    if (Array.isArray(data.fichas_facas) && data.fichas_facas.length) {
+      const renderCampoFaca = (label, valor, full = false) => {
+        const vazio = !valor || valor === 'Não informado' || valor === '-';
+        return `
+          <div class="stk-faca-field ${full ? 'full' : ''}">
+            <div class="stk-faca-lbl">${escHtml(label)}</div>
+            <div class="stk-faca-val ${vazio ? 'is-empty' : ''}">${escHtml(vazio ? 'Não informado' : valor)}</div>
+          </div>
+        `;
+      };
+
+      html += `
+        <div class="stk-faca-list">
+          ${data.fichas_facas.map(f => {
+            const badgeCls = f.categoria_norm === 'plana'
+              ? 'plana'
+              : (f.categoria_norm === 'rotativa' ? 'rotativa' : 'outro');
+            const subFoto = [f.categoria, f.configuracao, f.componente, f.medida]
+              .filter(v => v && v !== 'Não informado')
+              .join(' • ');
+            const chapasHtml = Array.isArray(f.chapas_utilizadas) && f.chapas_utilizadas.length
+              ? `<div class="stk-faca-chapas-wrap">${f.chapas_utilizadas.map(ch => `<span class="stk-faca-chapa-tag">${escHtml(ch)}</span>`).join('')}</div>`
+              : `<div class="stk-faca-val is-empty">Não informado</div>`;
+
+            return `
+              <div class="stk-faca-card">
+                <div class="stk-faca-head">
+                  <div class="stk-faca-title">${escHtml(f.titulo || f.modelo || 'Faca')}</div>
+                  <span class="stk-faca-badge ${badgeCls}">${escHtml(f.categoria || '-')}</span>
+                </div>
+                ${f.foto_url ? `
+                  <div class="stk-faca-media" role="button" tabindex="0"
+                    onclick="StocklyApp.abrirImagemLeila('${escAttr(f.foto_url)}', '${escAttr(f.titulo || 'Faca')}', '${escAttr(subFoto)}')"
+                    onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();StocklyApp.abrirImagemLeila('${escAttr(f.foto_url)}', '${escAttr(f.titulo || 'Faca')}', '${escAttr(subFoto)}');}"
+                    title="Clique para ampliar a foto">
+                    <img src="${escAttr(f.foto_url)}" alt="${escAttr(f.titulo || 'Faca')}" loading="lazy"
+                      onerror="this.parentElement.outerHTML='<div class=&quot;stk-chat-img-fallback&quot;><i class=&quot;ph ph-image-broken fs-5&quot;></i><span>Foto indisponível</span></div>'">
+                    <span class="stk-faca-zoom-hint"><i class="ph ph-magnifying-glass-plus"></i> Ampliar</span>
+                  </div>
+                ` : ''}
+                <div class="stk-faca-grid">
+                  ${renderCampoFaca('Modelo', f.modelo)}
+                  ${renderCampoFaca('Tam. Referência', f.tamanho_referencia)}
+                  ${renderCampoFaca('Medida', f.medida)}
+                  ${renderCampoFaca('Versão', f.versao)}
+                  ${renderCampoFaca('Componente', f.componente)}
+                  ${renderCampoFaca('Configuração', f.configuracao)}
+                  ${renderCampoFaca('Utilização', f.utilizacao, true)}
+                  <div class="stk-faca-field full">
+                    <div class="stk-faca-lbl">Chapas Utilizadas</div>
+                    ${chapasHtml}
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    if (Array.isArray(data.imagens) && data.imagens.length) {
+      const singleCls = data.imagens.length === 1 ? 'single' : '';
+      html += `
+        <div class="stk-chat-gallery ${singleCls}">
+          ${data.imagens.map(img => `
+            <div class="stk-chat-img-card" role="button" tabindex="0"
+              onclick="StocklyApp.abrirImagemLeila('${escAttr(img.url)}', '${escAttr(img.titulo || 'Faca')}', '${escAttr(img.subtitulo || '')}')"
+              onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();StocklyApp.abrirImagemLeila('${escAttr(img.url)}', '${escAttr(img.titulo || 'Faca')}', '${escAttr(img.subtitulo || '')}');}"
+              title="Clique para ampliar">
+              <img class="stk-chat-img-thumb" src="${escAttr(img.url)}" alt="${escAttr(img.titulo || 'Faca')}" loading="lazy"
+                onerror="this.outerHTML='<div class=&quot;stk-chat-img-fallback&quot;><i class=&quot;ph ph-image-broken fs-4&quot;></i><span>Imagem indisponível</span></div>'">
+              <div class="stk-chat-img-caption">
+                <div class="stk-chat-img-title">${escHtml(img.titulo || 'Faca')}</div>
+                ${img.subtitulo ? `<div class="stk-chat-img-sub">${escHtml(img.subtitulo)}</div>` : ''}
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
     if (data.tabela && data.tabela.linhas?.length) {
       html += `
         <div class="table-responsive mt-2">
@@ -3046,6 +3129,15 @@ window.StocklyApp = (() => {
 
     botBubble.innerHTML = html;
     return { node: botBubble, repId };
+  }
+
+  function abrirImagemLeila(url, titulo = 'Imagem da Faca', subtitulo = '') {
+    if (!url || !modalImagemLeila) return;
+    document.getElementById('imgLeilaTitulo').textContent = titulo;
+    document.getElementById('imgLeilaSubtitulo').textContent = subtitulo;
+    document.getElementById('imgLeilaPreview').src = url;
+    document.getElementById('imgLeilaLinkNovaAba').href = url;
+    modalImagemLeila.show();
   }
 
   function atualizarUiColunasRelatorio(repId) {
@@ -3569,6 +3661,7 @@ window.StocklyApp = (() => {
     abrirModalEnsinar,
     abrirModalEnsinarChapa,
     abrirFeedbackLeila,
+    abrirImagemLeila,
     baixarRelatorioChat,
     treinarPadroes,
     abrirModalEnvioPorId,

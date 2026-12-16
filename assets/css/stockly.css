@@ -1676,6 +1676,225 @@ tr.stk-row-clickable:hover > td {
   background: #ecfdf5;
 }
 
+/* ===== GALERIA DE IMAGENS (FACAS) NO CHAT DA LEILA ===== */
+.stk-chat-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(135px, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.stk-chat-gallery.single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.stk-chat-img-card {
+  position: relative;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #ffffff;
+  cursor: pointer;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+
+.stk-chat-img-card:hover {
+  transform: translateY(-1px);
+  border-color: #10b981;
+  box-shadow: 0 6px 16px rgba(11, 37, 69, 0.08);
+}
+
+.stk-chat-img-thumb {
+  width: 100%;
+  height: 130px;
+  object-fit: cover;
+  display: block;
+  background: #f8fafc;
+}
+
+.stk-chat-gallery.single .stk-chat-img-thumb {
+  height: 190px;
+  object-fit: contain;
+  background: #f8fafc;
+}
+
+.stk-chat-img-caption {
+  padding: 6px 8px;
+  border-top: 1px solid #f1f5f9;
+}
+
+.stk-chat-img-title {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #0b2545;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stk-chat-img-sub {
+  font-size: 0.68rem;
+  color: #64748b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stk-chat-img-fallback {
+  height: 110px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 0.72rem;
+  color: #94a3b8;
+  background: #f8fafc;
+}
+
+/* ===== CARDS DE FICHA TÉCNICA COMPLETA DE FACAS (CHAT LEILA) ===== */
+.stk-faca-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.stk-faca-card {
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #ffffff;
+  overflow: hidden;
+  box-shadow: 0 2px 6px rgba(11, 37, 69, 0.04);
+}
+
+.stk-faca-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.stk-faca-title {
+  font-size: 0.79rem;
+  font-weight: 700;
+  color: #0b2545;
+  line-height: 1.25;
+}
+
+.stk-faca-badge {
+  font-size: 0.68rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.stk-faca-badge.plana {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+
+.stk-faca-badge.rotativa {
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.stk-faca-badge.outro {
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.stk-faca-media {
+  position: relative;
+  background: #f8fafc;
+  border-bottom: 1px solid #f1f5f9;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.stk-faca-media img {
+  width: 100%;
+  height: 148px;
+  object-fit: contain;
+  display: block;
+  transition: transform 0.2s ease;
+}
+
+.stk-faca-media:hover img {
+  transform: scale(1.02);
+}
+
+.stk-faca-zoom-hint {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  background: rgba(11, 37, 69, 0.78);
+  color: #ffffff;
+  font-size: 0.66rem;
+  padding: 2px 7px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.stk-faca-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 10px;
+  padding: 9px 10px;
+}
+
+.stk-faca-field {
+  min-width: 0;
+}
+
+.stk-faca-field.full {
+  grid-column: 1 / -1;
+}
+
+.stk-faca-lbl {
+  font-size: 0.64rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: #64748b;
+  font-weight: 600;
+}
+
+.stk-faca-val {
+  font-size: 0.75rem;
+  color: #0f172a;
+  font-weight: 500;
+  word-break: break-word;
+}
+
+.stk-faca-val.is-empty {
+  color: #94a3b8;
+  font-weight: 400;
+  font-style: italic;
+}
+
+.stk-faca-chapas-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.stk-faca-chapa-tag {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: #0b2545;
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  border-radius: 6px;
+  padding: 1px 6px;
+}
+
 @keyframes stk-step-fade {
   0%   { opacity: 1; }
   100% { opacity: 0.2; }
