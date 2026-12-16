@@ -338,6 +338,7 @@ window.StocklyApp = (() => {
     });
 
     iniciarBotaoLeila();
+    window.LeilaLab?.verificarAcessoAdmin();
     await loadMeta();
     await loadDashboard();
   }
@@ -359,10 +360,15 @@ window.StocklyApp = (() => {
     document.querySelectorAll('.stk-view').forEach(s => {
       s.classList.toggle('d-none', s.id !== `view-${view}`);
     });
+    if (view === 'leila-lab' && !window.LeilaLab?.temAcesso()) {
+      StocklyUI.toast('Acesso restrito a administradores do Ecoflow.', 'warning');
+      return switchView('inicio');
+    }
     if (view === 'inicio') loadDashboard();
     if (view === 'estoque') loadEstoque();
     if (view === 'compras') loadCompras();
     if (view === 'suprimentos') loadSuprimentos();
+    if (view === 'leila-lab') window.LeilaLab?.abrirView();
   }
 
   function resetNovoPedidoForm() {
@@ -2940,8 +2946,188 @@ window.StocklyApp = (() => {
         aria-label="Aprovar ou corrigir resposta">
         <i class="${btnIco}"></i>
       </button>
-      <div>${formatarTextoBot(data.resposta || '')}</div>
-    `;
+      `;
+
+    const renderBlocoResposta = (bloco) => {
+      let bHtml = `<div>${formatarTextoBot(bloco.resposta || '')}</div>`;
+
+      if (Array.isArray(bloco.fichas_facas) && bloco.fichas_facas.length) {
+        const renderCampoFaca = (label, valor, full = false) => {
+          const vazio = !valor || valor === 'Não informado' || valor === '-';
+          return `
+            <div class="stk-faca-field ${full ? 'full' : ''}">
+              <div class="stk-faca-lbl">${escHtml(label)}</div>
+              <div class="stk-faca-val ${vazio ? 'is-empty' : ''}">${escHtml(vazio ? 'Não informado' : valor)}</div>
+            </div>
+          `;
+        };
+        bHtml += `
+          <div class="stk-faca-list">
+            ${bloco.fichas_facas.map(f => {
+              const badgeCls = f.categoria_norm === 'plana'
+                ? 'plana'
+                : (f.categoria_norm === 'rotativa' ? 'rotativa' : 'outro');
+              const subFoto = [f.categoria, f.configuracao, f.componente, f.medida]
+                .filter(v => v && v !== 'Não informado')
+                .join(' • ');
+              const chapasHtml = Array.isArray(f.chapas_utilizadas) && f.chapas_utilizadas.length
+                ? `<div class="stk-faca-chapas-wrap">${f.chapas_utilizadas.map(ch => `<span class="stk-faca-chapa-tag">${escHtml(ch)}</span>`).join('')}</div>`
+                : `<div class="stk-faca-val is-empty">Não informado</div>`;
+              return `
+                <div class="stk-faca-card">
+                  <div class="stk-faca-head">
+                    <div class="stk-faca-title">${escHtml(f.titulo || f.modelo || 'Faca')}</div>
+                    <span class="stk-faca-badge ${badgeCls}">${escHtml(f.categoria || '-')}</span>
+                  </div>
+                  ${f.foto_url ? `
+                    <div class="stk-faca-media" role="button" tabindex="0"
+                      onclick="StocklyApp.abrirImagemLeila('${escAttr(f.foto_url)}', '${escAttr(f.titulo || 'Faca')}', '${escAttr(subFoto)}')"
+                      title="Clique para ampliar a foto">
+                      <img src="${escAttr(f.foto_url)}" alt="${escAttr(f.titulo || 'Faca')}" loading="lazy"
+                        onerror="this.parentElement.outerHTML='<div class=&quot;stk-chat-img-fallback&quot;><i class=&quot;ph ph-image-broken fs-5&quot;></i><span>Foto indisponível</span></div>'">
+                      <span class="stk-faca-zoom-hint"><i class="ph ph-magnifying-glass-plus"></i> Ampliar</span>
+                    </div>
+                  ` : ''}
+                  <div class="stk-faca-grid">
+                    ${renderCampoFaca('Modelo', f.modelo)}
+                    ${renderCampoFaca('Tam. Referência', f.tamanho_referencia)}
+                    ${renderCampoFaca('Medida', f.medida)}
+                    ${renderCampoFaca('Versão', f.versao)}
+                    ${renderCampoFaca('Componente', f.componente)}
+                    ${renderCampoFaca('Configuração', f.configuracao)}
+                    ${renderCampoFaca('Utilização', f.utilizacao, true)}
+                    <div class="stk-faca-field full">
+                      <div class="stk-faca-lbl">Chapas Utilizadas</div>
+                      ${chapasHtml}
+                    </div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      }
+
+      if (Array.isArray(bloco.imagens) && bloco.imagens.length) {
+        const singleCls = bloco.imagens.length === 1 ? 'single' : '';
+        bHtml += `
+          <div class="stk-chat-gallery ${singleCls}">
+            ${bloco.imagens.map(img => `
+              <div class="stk-chat-img-card" role="button" tabindex="0"
+                onclick="StocklyApp.abrirImagemLeila('${escAttr(img.url)}', '${escAttr(img.titulo || 'Faca')}', '${escAttr(img.subtitulo || '')}')"
+                title="Clique para ampliar">
+                <img class="stk-chat-img-thumb" src="${escAttr(img.url)}" alt="${escAttr(img.titulo || 'Faca')}" loading="lazy"
+                  onerror="this.outerHTML='<div class=&quot;stk-chat-img-fallback&quot;><i class=&quot;ph ph-image-broken fs-4&quot;></i><span>Imagem indisponível</span></div>'">
+                <div class="stk-chat-img-caption">
+                  <div class="stk-chat-img-title">${escHtml(img.titulo || 'Faca')}</div>
+                  ${img.subtitulo ? `<div class="stk-chat-img-sub">${escHtml(img.subtitulo)}</div>` : ''}
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }
+
+      if (bloco.tabela && bloco.tabela.linhas?.length) {
+        bHtml += `
+          <div class="table-responsive mt-2">
+            <table class="table table-sm table-bordered align-middle mb-0" style="font-size:0.76rem;">
+              <thead class="table-light">
+                <tr>${bloco.tabela.colunas.map(c => `<th>${escHtml(c)}</th>`).join('')}</tr>
+              </thead>
+              <tbody>
+                ${bloco.tabela.linhas.map(l => `<tr>${l.map(v => `<td>${escHtml(v)}</td>`).join('')}</tr>`).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      }
+
+      let bRepId = null;
+      if (bloco.relatorio && bloco.relatorio.linhas?.length) {
+        bRepId = `rep_${++relatorioSeq}`;
+        relatoriosChat.set(bRepId, {
+          ...bloco.relatorio,
+          colunasAtivas: bloco.relatorio.colunas.map((_, idx) => idx)
+        });
+      }
+
+      if (bRepId && bloco.relatorio.colunas.length > 1) {
+        const cols = bloco.relatorio.colunas;
+        bHtml += `
+          <div class="mt-2 pt-2 border-top" id="cols_${bRepId}">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <span class="text-secondary fw-medium" style="font-size:0.7rem;">
+                <i class="ph ph-columns"></i> Colunas no relatório (<span class="stk-rep-count">${cols.length}/${cols.length}</span>):
+              </span>
+              <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none d-none stk-rep-reset"
+                style="font-size:0.7rem;"
+                onclick="StocklyApp.restaurarColunasRelatorio('${bRepId}')">
+                Restaurar todas
+              </button>
+            </div>
+            <div class="d-flex flex-wrap gap-1">
+              ${cols.map((col, idx) => `
+                <button type="button" class="stk-col-pill active" data-col-idx="${idx}"
+                  onclick="StocklyApp.alternarColunaRelatorio('${bRepId}', ${idx})"
+                  title="Clique para remover ou incluir esta coluna">
+                  <span>${escHtml(col)}</span>
+                  <i class="ph-bold ph-x"></i>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      if (bRepId || bloco.acoes?.length) {
+        bHtml += `<div class="d-flex flex-wrap gap-2 mt-2 pt-2 border-top">`;
+        if (bRepId) {
+          bHtml += `
+            <button type="button" class="btn btn-outline-success btn-sm py-1 px-2 d-inline-flex align-items-center gap-1"
+              onclick="StocklyApp.baixarRelatorioChat('${bRepId}', 'excel')">
+              <i class="ph ph-file-xls fs-6"></i> Excel
+            </button>
+            <button type="button" class="btn btn-outline-danger btn-sm py-1 px-2 d-inline-flex align-items-center gap-1"
+              onclick="StocklyApp.baixarRelatorioChat('${bRepId}', 'pdf')">
+              <i class="ph ph-file-pdf fs-6"></i> PDF
+            </button>
+          `;
+        }
+        if (bloco.acoes?.length) {
+          bHtml += bloco.acoes.map(a => `
+            <button type="button" class="btn btn-stockly btn-sm py-1 px-2 d-inline-flex align-items-center gap-1"
+              onclick="StocklyApp.gerarPedidoSugerido(${a.categoria_id}, ${a.fornecedor_id}, ${a.insumo_id}, ${a.qtd_sugerida})">
+              <i class="ph ph-shopping-cart-simple"></i> ${escHtml(a.label)}
+            </button>
+          `).join('');
+        }
+        bHtml += `</div>`;
+      }
+
+      return { bHtml, bRepId };
+    };
+
+    if (Array.isArray(data.sub_respostas) && data.sub_respostas.length >= 2) {
+      let primeiroRepId = null;
+      for (const sub of data.sub_respostas) {
+        const { bHtml, bRepId } = renderBlocoResposta(sub);
+        if (!primeiroRepId && bRepId) primeiroRepId = bRepId;
+        html += `
+          <div class="stk-multi-section">
+            <div class="stk-multi-title">
+              <span class="stk-multi-num">${sub.indice}</span>
+              <span>${escHtml(sub.pergunta || '')}</span>
+            </div>
+            ${bHtml}
+          </div>
+        `;
+      }
+      botBubble.innerHTML = html;
+      return { node: botBubble, repId: primeiroRepId };
+    }
+
+    html += `<div>${formatarTextoBot(data.resposta || '')}</div>`;
 
     if (Array.isArray(data.fichas_facas) && data.fichas_facas.length) {
       const renderCampoFaca = (label, valor, full = false) => {

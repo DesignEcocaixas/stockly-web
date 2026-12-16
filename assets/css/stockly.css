@@ -1895,6 +1895,126 @@ tr.stk-row-clickable:hover > td {
   padding: 1px 6px;
 }
 
+/* ===== BLOCOS DE RESPOSTA DUPLA (2 PERGUNTAS) ===== */
+.stk-multi-section + .stk-multi-section {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed #cbd5e1;
+}
+
+.stk-multi-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #0b2545;
+  margin-bottom: 6px;
+}
+
+.stk-multi-num {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #10b981;
+  color: #ffffff;
+  font-size: 0.68rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* ===== LABORATÓRIO DA LEILA ===== */
+.stk-lab-panel {
+  min-height: 580px;
+  max-height: 76vh;
+  overflow: hidden;
+}
+
+.stk-lab-chat-feed {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 6px 4px;
+  background: #f8fafc;
+  border-radius: 10px;
+}
+
+.stk-lab-studio-scroll {
+  max-height: calc(76vh - 90px);
+  overflow-y: auto;
+}
+
+.stk-lab-xray .badge {
+  font-size: 0.68rem;
+  font-weight: 600;
+}
+
+/* ===== POPOVERS DE AJUDA DO LABORATÓRIO DA LEILA ===== */
+.stk-lab-help-pop {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 17px;
+  height: 17px;
+  margin-left: 5px;
+  padding: 0;
+  border: 1px solid #cbd5e1;
+  border-radius: 50%;
+  background: #ffffff;
+  color: #64748b;
+  font-size: 0.68rem;
+  line-height: 1;
+  vertical-align: middle;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+
+.stk-lab-help-pop:hover,
+.stk-lab-help-pop:focus-visible {
+  background: #10b981;
+  border-color: #10b981;
+  color: #ffffff;
+  transform: scale(1.08);
+  outline: none;
+}
+
+.popover.stk-lab-popover {
+  max-width: 310px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  box-shadow: 0 12px 28px rgba(11, 37, 69, 0.14);
+  font-size: 0.78rem;
+  z-index: 1090;
+}
+
+.popover.stk-lab-popover .popover-header {
+  background: #0b2545;
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 8px 12px;
+  border-bottom: 2px solid #10b981;
+  border-top-left-radius: 11px;
+  border-top-right-radius: 11px;
+}
+
+.popover.stk-lab-popover .popover-body {
+  color: #334155;
+  line-height: 1.45;
+  padding: 10px 12px;
+}
+
+.popover.stk-lab-popover .popover-body code {
+  font-size: 0.72rem;
+  background: #f1f5f9;
+  color: #0b2545;
+  padding: 1px 4px;
+  border-radius: 4px;
+}
+
 @keyframes stk-step-fade {
   0%   { opacity: 1; }
   100% { opacity: 0.2; }

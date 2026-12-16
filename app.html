@@ -73,6 +73,10 @@
         <button type="button" class="stk-nav-btn" data-view="suprimentos" data-bs-dismiss="offcanvas">
           <i class="ph ph-stack"></i> Suprimentos
         </button>
+        <button type="button" class="stk-nav-btn d-none stk-nav-admin" data-view="leila-lab" id="navBtnLeilaLabMobile"
+          data-bs-dismiss="offcanvas">
+          <i class="ph-fill ph-flask"></i> Leila Lab
+        </button>
       </nav>
     </div>
   </div>
@@ -85,6 +89,9 @@
         <button class="stk-nav-btn" data-view="estoque"><i class="ph ph-cube"></i> Estoque</button>
         <button class="stk-nav-btn" data-view="compras"><i class="ph ph-shopping-cart"></i> Compras</button>
         <button class="stk-nav-btn" data-view="suprimentos"><i class="ph ph-stack"></i> Suprimentos</button>
+        <button class="stk-nav-btn d-none stk-nav-admin" data-view="leila-lab" id="navBtnLeilaLab">
+          <i class="ph-fill ph-flask"></i> Leila Lab
+        </button>
       </nav>
     </aside>
 
@@ -388,6 +395,494 @@
                   </thead>
                   <tbody id="tbMovimentacoes"></tbody>
                 </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    <!-- VIEW: LABORATÓRIO DE TREINAMENTO DA LEILA (RESTRITO ADMIN ECOFLOW) -->
+      <section id="view-leila-lab" class="stk-view d-none">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div>
+            <div class="d-flex align-items-center gap-2">
+              <h2 class="h4 mb-0">Laboratório da Leila</h2>
+              <span class="badge bg-dark-subtle text-dark border small">
+                <i class="ph-fill ph-shield-check text-success"></i> Admin Ecoflow
+              </span>
+            </div>
+            <p class="small text-secondary mb-0">
+              Treine respostas, tipagem de dados (Texto, Data, Select, Número), entidades, comparações e associações.
+            </p>
+          </div>
+          <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1"
+              onclick="LeilaLab.carregarTudo()">
+              <i class="ph ph-arrows-clockwise"></i> Atualizar
+            </button>
+            <button type="button" class="btn btn-stockly btn-sm d-inline-flex align-items-center gap-1"
+              onclick="StocklyApp.treinarPadroes().then(() => LeilaLab.carregarResumo())">
+              <i class="ph-fill ph-brain"></i> Treinar Python ML
+            </button>
+          </div>
+        </div>
+
+        <!-- KPIs DO LABORATÓRIO -->
+        <div class="row g-2 mb-3" id="labKpis">
+          <div class="col-6 col-md-4 col-xl">
+            <div class="stk-card p-3 h-100">
+              <div class="small text-secondary">Entidades</div>
+              <div class="fs-4 fw-bold font-display text-dark" id="labKpiEntidades">0</div>
+            </div>
+          </div>
+          <div class="col-6 col-md-4 col-xl">
+            <div class="stk-card p-3 h-100">
+              <div class="small text-secondary">Associações</div>
+              <div class="fs-4 fw-bold font-display text-success" id="labKpiAssociacoes">0</div>
+            </div>
+          </div>
+          <div class="col-6 col-md-4 col-xl">
+            <div class="stk-card p-3 h-100">
+              <div class="small text-secondary">Regras Ativas</div>
+              <div class="fs-4 fw-bold font-display text-primary" id="labKpiRegras">0</div>
+            </div>
+          </div>
+          <div class="col-6 col-md-6 col-xl">
+            <div class="stk-card p-3 h-100">
+              <div class="small text-secondary">Sinônimos</div>
+              <div class="fs-4 fw-bold font-display text-dark" id="labKpiSinonimos">0</div>
+            </div>
+          </div>
+          <div class="col-12 col-md-6 col-xl">
+            <div class="stk-card p-3 h-100">
+              <div class="small text-secondary">Sem Resposta (Fila)</div>
+              <div class="fs-4 fw-bold font-display text-danger" id="labKpiPendencias">0</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ABAS DO LABORATÓRIO -->
+        <ul class="nav nav-pills gap-2 mb-3" id="labTabs">
+          <li class="nav-item">
+            <button class="nav-link active btn-sm d-flex align-items-center gap-1" data-bs-toggle="pill"
+              data-bs-target="#labTabChat" type="button">
+              <i class="ph-fill ph-chat-centered-text"></i> Chat & Studio de Correção
+            </button>
+          </li>
+          <li class="nav-item">
+            <button class="nav-link btn-sm d-flex align-items-center gap-1" data-bs-toggle="pill"
+              data-bs-target="#labTabEntidades" type="button" onclick="LeilaLab.carregarEntidades()">
+              <i class="ph-fill ph-cube"></i> Entidades & Tipagem
+            </button>
+          </li>
+          <li class="nav-item">
+            <button class="nav-link btn-sm d-flex align-items-center gap-1" data-bs-toggle="pill"
+              data-bs-target="#labTabAssociacoes" type="button" onclick="LeilaLab.carregarAssociacoes()">
+              <i class="ph-fill ph-git-branch"></i> Associações
+            </button>
+          </li>
+          <li class="nav-item">
+            <button class="nav-link btn-sm d-flex align-items-center gap-1" data-bs-toggle="pill"
+              data-bs-target="#labTabAuditoria" type="button" onclick="LeilaLab.carregarAuditoria()">
+              <i class="ph-fill ph-list-checks"></i> Fila & Regras Aprendidas
+            </button>
+          </li>
+        </ul>
+
+        <div class="tab-content">
+          <!-- ABA 1: CHAT DE TREINAMENTO + STUDIO DE CORREÇÃO -->
+          <div class="tab-pane fade show active" id="labTabChat">
+            <div class="row g-3">
+              <!-- COLUNA ESQUERDA: CHAT COM RAIO-X -->
+              <div class="col-12 col-xl-6">
+                <div class="stk-card p-3 d-flex flex-column stk-lab-panel">
+                  <div class="d-flex justify-content-between align-items-center pb-2 mb-2 border-bottom">
+                    <div>
+                      <div class="fw-semibold small text-dark d-flex align-items-center gap-1">
+                        <i class="ph-fill ph-sparkle text-success"></i> Teste Interativo com Raio-X
+                      </div>
+                      <div class="text-secondary" style="font-size:0.74rem;">
+                        Envie uma pergunta, inspecione a interpretação e clique em <strong>Corrigir / Treinar</strong> se ela errar.
+                      </div>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-light border" onclick="LeilaLab.limparChatLab()"
+                      title="Limpar conversa de teste">
+                      <i class="ph ph-broom"></i>
+                    </button>
+                  </div>
+
+                  <div id="labChatMessages" class="stk-lab-chat-feed flex-grow-1 mb-2">
+                    <div class="stk-msg bot">
+                      Modo <strong>Laboratório</strong> ativo! Manda qualquer pergunta pra me testar — embaixo de cada resposta vou te mostrar meu Raio-X (intenção, entidades e se detectei comparação).
+                    </div>
+                  </div>
+
+                  <form id="formLabChat" class="d-flex gap-2 pt-2 border-top">
+                    <input type="text" id="labChatInput" class="form-control form-control-sm"
+                      placeholder="Teste uma pergunta para a Leila..." autocomplete="off" required>
+                    <button type="submit" class="btn btn-stockly btn-sm px-3 d-inline-flex align-items-center gap-1">
+                      <i class="ph-fill ph-paper-plane-right"></i> Testar
+                    </button>
+                  </form>
+                </div>
+              </div>
+
+              <!-- COLUNA DIREITA: STUDIO DE CORREÇÃO AVANÇADA -->
+              <div class="col-12 col-xl-6">
+                <div class="stk-card p-3 stk-lab-panel" id="labStudioCard">
+                  <div class="d-flex justify-content-between align-items-center pb-2 mb-3 border-bottom">
+                    <div>
+                      <div class="fw-semibold small text-dark d-flex align-items-center gap-1">
+                        <i class="ph-fill ph-sliders text-primary"></i> Studio de Correção & Tipagem
+                      </div>
+                      <div class="text-secondary" style="font-size:0.74rem;">
+                        Configure classe, tipo de dado, comparação, entidades e associações em um só fluxo.
+                      </div>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2"
+                      onclick="LeilaLab.resetStudio()">
+                      Novo Treino
+                    </button>
+                  </div>
+
+                  <form id="formLabStudio" class="stk-lab-studio-scroll pe-1">
+                    <input type="hidden" id="labStLogId">
+                    <input type="hidden" id="labStRespAnterior">
+
+                    <!-- Pergunta alvo -->
+                    <div class="mb-2">
+                      <label class="form-label small fw-semibold mb-1" for="labStPergunta">Pergunta em Treinamento</label>
+                      <input type="text" id="labStPergunta" class="form-control form-control-sm"
+                        placeholder="Clique em 'Corrigir' em uma resposta ao lado ou digite aqui..." required>
+                    </div>
+
+                    <!-- Classificação principal: Classe + Subtipo + É comparação? -->
+                    <div class="p-2 rounded-3 bg-light border mb-3">
+                      <div class="row g-2 align-items-center">
+                        <div class="col-6 col-md-4">
+                          <label class="form-label small fw-medium mb-1" for="labStClasse">É uma...</label>
+                          <select id="labStClasse" class="form-select form-select-sm">
+                            <option value="PESSOA">Pessoa</option>
+                            <option value="ITEM" selected>Item / Produto</option>
+                            <option value="CHAPA">Chapa</option>
+                            <option value="FACA">Faca</option>
+                            <option value="FORNECEDOR">Fornecedor</option>
+                            <option value="CATEGORIA">Categoria</option>
+                            <option value="CONCEITO">Conceito / Termo</option>
+                            <option value="REGRA">Regra de Negócio</option>
+                          </select>
+                        </div>
+                        <div class="col-6 col-md-4">
+                          <label class="form-label small fw-medium mb-1" for="labStSubtipo">Tipo / Subtipo</label>
+                          <input type="text" id="labStSubtipo" class="form-control form-control-sm"
+                            placeholder="Ex.: Gerente, Caixa, Máquina">
+                        </div>
+                        <div class="col-12 col-md-4 pt-md-3">
+                          <div class="form-check form-switch mb-0">
+                            <input class="form-check-input" type="checkbox" id="labStEhComparacao">
+                            <label class="form-check-label small fw-semibold" for="labStEhComparacao">
+                              É comparação?
+                            </label>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Tipagem do Dado (Text / Date / Select / Number) -->
+                    <div class="p-2 rounded-3 bg-light border mb-3">
+                      <div class="row g-2">
+                        <div class="col-5 col-md-4">
+                          <label class="form-label small fw-medium mb-1" for="labStTipoDado">Tipo de Dado</label>
+                          <select id="labStTipoDado" class="form-select form-select-sm">
+                            <option value="TEXT">Text (Texto)</option>
+                            <option value="DATE">Date (Data)</option>
+                            <option value="SELECT">Select (Opções)</option>
+                            <option value="NUMBER">Number (Número)</option>
+                          </select>
+                        </div>
+
+                        <!-- Campo dinâmico conforme o Tipo de Dado -->
+                        <div class="col-7 col-md-8" id="labStValorDinamicoWrap">
+                          <label class="form-label small fw-medium mb-1" for="labStValorTexto">Valor / Referência</label>
+                          <input type="text" id="labStValorTexto" class="form-control form-control-sm"
+                            placeholder="Valor principal (opcional)">
+                        </div>
+
+                        <!-- Opções do Select (visível apenas quando Tipo de Dado = SELECT) -->
+                        <div class="col-12 d-none" id="labStSelectOpcoesWrap">
+                          <label class="form-label small fw-medium mb-1" for="labStSelectOpcoes">
+                            Opções disponíveis do Select (separe por vírgula)
+                          </label>
+                          <input type="text" id="labStSelectOpcoes" class="form-control form-control-sm"
+                            placeholder="Ex.: Plana, Rotativa, Híbrida">
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Criar ou Associar Entidade Principal -->
+                    <div class="p-2 rounded-3 bg-light border mb-3">
+                      <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="small fw-semibold text-dark">Entidade Principal</span>
+                        <div class="form-check form-switch mb-0">
+                          <input class="form-check-input" type="checkbox" id="labStCriarEntidade" checked>
+                          <label class="form-check-label small" for="labStCriarEntidade">Criar nova entidade</label>
+                        </div>
+                      </div>
+
+                      <div id="labStEntidadeExistenteWrap" class="d-none mb-2">
+                        <select id="labStEntidadeSelect" class="form-select form-select-sm">
+                          <option value="">Selecione uma entidade existente...</option>
+                        </select>
+                      </div>
+
+                      <div id="labStEntidadeNovaWrap" class="row g-2 mb-2">
+                        <div class="col-6">
+                          <input type="text" id="labStEntidadeNome" class="form-control form-control-sm"
+                            placeholder="Nome da entidade (ex.: Renilson, Faca N35)">
+                        </div>
+                        <div class="col-6">
+                          <input type="text" id="labStEntidadeApelidos" class="form-control form-control-sm"
+                            placeholder="Apelidos / sinônimos (ex.: Reni, chefe)">
+                        </div>
+                      </div>
+
+                      <input type="text" id="labStEntidadeDesc" class="form-control form-control-sm"
+                        placeholder="Resumo / conhecimento sobre esta entidade (opcional)">
+                    </div>
+
+                    <!-- Bloco de Comparação (aparece quando 'É comparação?' está ligado) -->
+                    <div class="p-2 rounded-3 border border-primary-subtle bg-primary-subtle bg-opacity-10 mb-3 d-none"
+                      id="labStBlocoComparacao">
+                      <div class="small fw-semibold text-primary mb-2">
+                        <i class="ph-fill ph-scales"></i> Entidade Comparada (Lado B)
+                      </div>
+                      <div class="row g-2">
+                        <div class="col-6">
+                          <select id="labStCompEntidadeB" class="form-select form-select-sm">
+                            <option value="">Escolher entidade B existente...</option>
+                          </select>
+                        </div>
+                        <div class="col-6">
+                          <input type="text" id="labStCompNovaB" class="form-control form-control-sm"
+                            placeholder="Ou criar nova entidade B">
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Associações dinâmicas -->
+                    <div class="p-2 rounded-3 bg-light border mb-3">
+                      <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="small fw-semibold text-dark">
+                          <i class="ph ph-git-branch"></i> Associações desta Entidade
+                        </span>
+                        <button type="button" class="btn btn-outline-success btn-sm py-0 px-2"
+                          onclick="LeilaLab.addLinhaAssocStudio()">
+                          <i class="ph ph-plus"></i> Vincular
+                        </button>
+                      </div>
+                      <div id="labStAssocsWrap" class="d-flex flex-column gap-2"></div>
+                    </div>
+
+                    <!-- Resposta Corrigida (Q&A Direto) -->
+                    <div class="mb-2">
+                      <div class="d-flex justify-content-between align-items-center mb-1">
+                        <label class="form-label small fw-semibold mb-0" for="labStRespostaCorreta">
+                          Como a Leila deve responder
+                        </label>
+                        <div class="form-check form-switch mb-0">
+                          <input class="form-check-input" type="checkbox" id="labStSalvarQa" checked>
+                          <label class="form-check-label small" for="labStSalvarQa">Fixar regra Q&A</label>
+                        </div>
+                      </div>
+                      <textarea id="labStRespostaCorreta" class="form-control form-control-sm" rows="3"
+                        placeholder="Escreva a resposta ideal para a Leila memorizar..."></textarea>
+                    </div>
+
+                    <div class="mb-2">
+                      <div class="d-flex justify-content-between align-items-center mb-1">
+                        <label class="form-label small fw-medium mb-0" for="labStVariacoes">
+                          Variações orgânicas <span class="text-secondary fw-normal">(1 por linha — geradas automaticamente ao salvar)</span>
+                        </label>
+                        <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2"
+                          onclick="LeilaLab.previsualizarVariacoesStudio()">
+                          <i class="ph ph-sparkle"></i> Gerar agora
+                        </button>
+                      </div>
+                      <textarea id="labStVariacoes" class="form-control form-control-sm" rows="3"
+                        placeholder="Deixe em branco para gerar automaticamente, ou clique em 'Gerar agora' para revisar/editar..."></textarea>
+                    </div>
+
+                    <div class="mb-3">
+                      <label class="form-label small fw-medium mb-1" for="labStPalavrasChave">
+                        Outras formas de perguntar (opcional, separe por vírgula)
+                      </label>
+                      <input type="text" id="labStPalavrasChave" class="form-control form-control-sm"
+                        placeholder="Ex.: quem aprova arte, quem e o reni">
+                    </div>
+
+                    <button type="submit" class="btn btn-stockly btn-sm w-100 py-2 fw-semibold">
+                      <i class="ph-fill ph-graduation-cap"></i> Salvar Treinamento Completo
+                    </button>
+                  </form>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ABA 2: ENTIDADES & TIPAGEM -->
+          <div class="tab-pane fade" id="labTabEntidades">
+            <div class="stk-card p-3" id="labEntidadesCard">
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div class="d-flex flex-wrap gap-2">
+                  <select id="labFiltroEntClasse" class="form-select form-select-sm" style="width:auto;">
+                    <option value="">Todas as classes</option>
+                    <option value="PESSOA">Pessoa</option>
+                    <option value="ITEM">Item</option>
+                    <option value="CHAPA">Chapa</option>
+                    <option value="FACA">Faca</option>
+                    <option value="FORNECEDOR">Fornecedor</option>
+                    <option value="CATEGORIA">Categoria</option>
+                    <option value="CONCEITO">Conceito</option>
+                    <option value="REGRA">Regra</option>
+                  </select>
+                  <select id="labFiltroEntTipo" class="form-select form-select-sm" style="width:auto;">
+                    <option value="">Todos os tipos de dado</option>
+                    <option value="TEXT">Text</option>
+                    <option value="DATE">Date</option>
+                    <option value="SELECT">Select</option>
+                    <option value="NUMBER">Number</option>
+                  </select>
+                  <input type="search" id="labFiltroEntBusca" class="form-control form-control-sm" style="min-width:210px;"
+                    placeholder="Buscar entidade, apelido ou descrição...">
+                </div>
+                <button type="button" class="btn btn-stockly btn-sm d-inline-flex align-items-center gap-1"
+                  onclick="LeilaLab.abrirNovaEntidadeNoStudio()">
+                  <i class="ph ph-plus-circle"></i> Nova Entidade
+                </button>
+              </div>
+              <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 small">
+                  <thead class="table-light">
+                    <tr>
+                      <th>Entidade</th>
+                      <th>Classe / Subtipo</th>
+                      <th>Tipagem</th>
+                      <th>Valor / Opções</th>
+                      <th>Apelidos</th>
+                      <th>Vínculos</th>
+                      <th class="text-end">Ações</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tbLabEntidades"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- ABA 3: ASSOCIAÇÕES -->
+          <div class="tab-pane fade" id="labTabAssociacoes">
+            <div class="stk-card p-3 mb-3">
+              <form id="formLabNovaAssoc" class="row g-2 align-items-end">
+                <div class="col-12 col-md-3">
+                  <label class="form-label small fw-medium mb-1">Entidade Origem</label>
+                  <select id="labAssocOrigem" class="form-select form-select-sm" required></select>
+                </div>
+                <div class="col-6 col-md-2">
+                  <label class="form-label small fw-medium mb-1">Relação</label>
+                  <select id="labAssocTipo" class="form-select form-select-sm">
+                    <option value="USA">Usa</option>
+                    <option value="PRODUZ">Produz</option>
+                    <option value="PERTENCE_A">Pertence a</option>
+                    <option value="FORNECE">Fornece</option>
+                    <option value="RESPONSAVEL_POR">Responsável por</option>
+                    <option value="COMPARAVEL_COM">Comparável com</option>
+                    <option value="EQUIVALE_A">Equivale a</option>
+                    <option value="CRIOU">Criou</option>
+                    <option value="RELACIONADO_A" selected>Relacionado a</option>
+                  </select>
+                </div>
+                <div class="col-6 col-md-3">
+                  <label class="form-label small fw-medium mb-1">Entidade Destino</label>
+                  <select id="labAssocDestino" class="form-select form-select-sm" required></select>
+                </div>
+                <div class="col-5 col-md-1">
+                  <label class="form-label small fw-medium mb-1">Dado</label>
+                  <select id="labAssocTipoDado" class="form-select form-select-sm">
+                    <option value="TEXT">Text</option>
+                    <option value="DATE">Date</option>
+                    <option value="NUMBER">Num</option>
+                    <option value="SELECT">Select</option>
+                  </select>
+                </div>
+                <div class="col-7 col-md-2">
+                  <label class="form-label small fw-medium mb-1">Valor / Peso</label>
+                  <input type="text" id="labAssocValor" class="form-control form-control-sm" placeholder="Ex.: 2x">
+                </div>
+                <div class="col-12 col-md-1">
+                  <button type="submit" class="btn btn-stockly btn-sm w-100">Criar</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="stk-card p-3" id="labAssociacoesCard">
+              <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 small">
+                  <thead class="table-light">
+                    <tr>
+                      <th>Origem</th>
+                      <th>Relação</th>
+                      <th>Destino</th>
+                      <th>Tipagem / Valor</th>
+                      <th>Criado por</th>
+                      <th class="text-end">Remover</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tbLabAssociacoes"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- ABA 4: FILA DE NÃO RESPONDIDAS & REGRAS APRENDIDAS -->
+          <div class="tab-pane fade" id="labTabAuditoria">
+            <div class="row g-3">
+              <div class="col-12 col-lg-6">
+                <div class="stk-card p-3 h-100" id="labPendenciasCard">
+                  <h6 class="small fw-bold text-uppercase text-danger mb-2">
+                    <i class="ph-fill ph-warning-circle"></i> Perguntas Não Respondidas (Treinar)
+                  </h6>
+                  <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0 small">
+                      <thead class="table-light">
+                        <tr>
+                          <th>Pergunta</th>
+                          <th>Usuário</th>
+                          <th class="text-end">Ação</th>
+                        </tr>
+                      </thead>
+                      <tbody id="tbLabPendencias"></tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+              <div class="col-12 col-lg-6">
+                <div class="stk-card p-3 h-100" id="labRegrasCard">
+                  <h6 class="small fw-bold text-uppercase text-primary mb-2">
+                    <i class="ph-fill ph-graduation-cap"></i> Regras & Correções Ativas
+                  </h6>
+                  <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0 small">
+                      <thead class="table-light">
+                        <tr>
+                          <th>Pergunta / Regra</th>
+                          <th>Tipo</th>
+                          <th>Usos</th>
+                          <th class="text-end">Ação</th>
+                        </tr>
+                      </thead>
+                      <tbody id="tbLabRegras"></tbody>
+                    </table>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -1303,6 +1798,7 @@
   <script src="assets/js/config.js"></script>
   <script src="assets/js/ui.js"></script>
   <script src="assets/js/api.js"></script>
+  <script src="assets/js/leila-lab.js"></script>
   <script src="assets/js/app.js"></script>
 </body>
 
