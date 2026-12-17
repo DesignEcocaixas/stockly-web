@@ -2274,8 +2274,14 @@ tr.stk-row-clickable:hover > td {
 
 .stk-compra-col-drag .stk-compra-card {
   opacity: 0.96 !important;
-  transform: rotate(1deg) scale(1.02);
+  transform: none !important;
   cursor: grabbing !important;
+}
+
+.stk-compra-card:hover,
+.stk-compra-card.is-clickable:hover,
+.stk-compra-card:active {
+  transform: none !important;
 }
 
 #listaCompras.is-dragging .stk-compra-card {
