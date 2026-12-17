@@ -343,6 +343,20 @@ window.StocklyApp = (() => {
     await loadDashboard();
   }
 
+  // Mantém o chat da Leila e o Laboratório alinhados quando o teclado virtual do tablet abre
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', () => {
+        const chatEl = document.getElementById('chatMessages');
+        if (chatEl && document.activeElement?.closest('#offcanvasAssistente')) {
+          chatEl.scrollTop = chatEl.scrollHeight;
+        }
+        const labFeed = document.getElementById('labChatMessages');
+        if (labFeed && document.activeElement?.closest('#labTabChat')) {
+          labFeed.scrollTop = labFeed.scrollHeight;
+        }
+      });
+    }
+
   function atualizarStepInsumoInicial() {
     const catId = Number(document.getElementById('insumoCategoria').value);
     const cat = meta.categorias.find(c => c.id === catId);

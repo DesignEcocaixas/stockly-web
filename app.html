@@ -3,7 +3,7 @@
 
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Stockly — Controle Logístico</title>
   <link rel="icon" type="image/x-icon" href="assets/img/ico.ico">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -782,11 +782,11 @@
           <div class="tab-pane fade" id="labTabAssociacoes">
             <div class="stk-card p-3 mb-3">
               <form id="formLabNovaAssoc" class="row g-2 align-items-end">
-                <div class="col-12 col-md-3">
+                <div class="col-12 col-md-6 col-lg-3">
                   <label class="form-label small fw-medium mb-1">Entidade Origem</label>
                   <select id="labAssocOrigem" class="form-select form-select-sm" required></select>
                 </div>
-                <div class="col-6 col-md-2">
+                <div class="col-12 col-md-6 col-lg-2">
                   <label class="form-label small fw-medium mb-1">Relação</label>
                   <select id="labAssocTipo" class="form-select form-select-sm">
                     <option value="USA">Usa</option>
@@ -800,11 +800,11 @@
                     <option value="RELACIONADO_A" selected>Relacionado a</option>
                   </select>
                 </div>
-                <div class="col-6 col-md-3">
+                <div class="col-12 col-md-6 col-lg-3">
                   <label class="form-label small fw-medium mb-1">Entidade Destino</label>
                   <select id="labAssocDestino" class="form-select form-select-sm" required></select>
                 </div>
-                <div class="col-5 col-md-1">
+                <div class="col-5 col-md-2 col-lg-1">
                   <label class="form-label small fw-medium mb-1">Dado</label>
                   <select id="labAssocTipoDado" class="form-select form-select-sm">
                     <option value="TEXT">Text</option>
@@ -813,11 +813,11 @@
                     <option value="SELECT">Select</option>
                   </select>
                 </div>
-                <div class="col-7 col-md-2">
+                <div class="col-7 col-md-4 col-lg-2">
                   <label class="form-label small fw-medium mb-1">Valor / Peso</label>
                   <input type="text" id="labAssocValor" class="form-control form-control-sm" placeholder="Ex.: 2x">
                 </div>
-                <div class="col-12 col-md-1">
+                <div class="col-12 col-md-12 col-lg-1">
                   <button type="submit" class="btn btn-stockly btn-sm w-100">Criar</button>
                 </div>
               </form>
