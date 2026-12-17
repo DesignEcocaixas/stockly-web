@@ -2229,6 +2229,128 @@ tr.stk-row-clickable:hover > td {
   }
 }
 
+/* ===== DRAG & DROP DOS CARDS DE COMPRAS ===== */
+.stk-compra-card {
+  cursor: grab;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.stk-compra-card:active {
+  cursor: grabbing;
+}
+
+.stk-compra-drag-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  color: #94a3b8;
+  cursor: grab;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.stk-compra-card:hover .stk-compra-drag-handle {
+  color: #0b2545;
+  background: #f1f5f9;
+}
+
+/* Slot fantasma onde o card vai cair */
+.stk-compra-col-ghost .stk-compra-card {
+  opacity: 0.35;
+  border: 2px dashed #10b981 !important;
+  background: #ecfdf5 !important;
+}
+
+/* Card selecionado / sendo arrastado */
+.stk-compra-col-chosen .stk-compra-card {
+  box-shadow: 0 14px 32px rgba(11, 37, 69, 0.18) !important;
+  border-color: #10b981 !important;
+}
+
+.stk-compra-col-drag .stk-compra-card {
+  opacity: 0.96 !important;
+  transform: rotate(1deg) scale(1.02);
+  cursor: grabbing !important;
+}
+
+#listaCompras.is-dragging .stk-compra-card {
+  transition: transform 0.18s ease;
+}
+
+/* ===== CABEÇALHO COMPACTO EM LINHA ÚNICA + CARD ATRASADO ===== */
+.stk-compra-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+
+.stk-compra-header .stk-compra-drag-handle {
+  width: 18px;
+  height: 20px;
+  font-size: 0.8rem;
+}
+
+.stk-compra-header .stk-compra-code {
+  font-size: 0.7rem !important;
+  padding: 2px 6px !important;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.stk-compra-header .badge {
+  font-size: 0.65rem !important;
+  padding: 3px 6px !important;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.stk-compra-header .badge i {
+  font-size: 0.7rem;
+}
+
+.stk-compra-cat-badge {
+  font-size: 0.65rem !important;
+  padding: 3px 6px !important;
+  line-height: 1.15;
+  white-space: nowrap;
+  min-width: 0;
+  max-width: 120px;
+}
+
+/* Destaque vermelho suave para pedidos em atraso */
+.stk-compra-card.is-atrasado {
+  background: #fff5f5;
+  border-color: #fecaca !important;
+}
+
+.stk-compra-card.is-atrasado:hover {
+  border-color: #f87171 !important;
+  box-shadow: 0 8px 20px rgba(220, 38, 38, 0.1);
+}
+
+.stk-compra-card.is-atrasado .stk-compra-header {
+  background: rgba(254, 226, 226, 0.65);
+  border-bottom-color: #fecaca;
+}
+
+.stk-compra-card.is-atrasado .stk-compra-footer {
+  background: rgba(254, 226, 226, 0.32);
+  border-top-color: #fecaca;
+}
+
+.stk-compra-card.is-atrasado .stk-compra-drag-handle:hover,
+.stk-compra-card.is-atrasado:hover .stk-compra-drag-handle {
+  background: rgba(254, 202, 202, 0.6);
+  color: #991b1b;
+}
+
 @keyframes stk-step-fade {
   0%   { opacity: 1; }
   100% { opacity: 0.2; }

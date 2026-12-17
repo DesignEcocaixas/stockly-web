@@ -12,6 +12,8 @@ window.StocklyApp = (() => {
   let comprasCache = [];
   let comprasPaginaAtual = 1;
   const COMPRAS_POR_PAGINA = 9;
+  let comprasSortable = null;
+  let arrastandoCompra = false;
   let envioImagens = [];
   let kpiModalState = { tipo: null, dados: [] };
   const relatoriosChat = new Map();
@@ -1260,6 +1262,83 @@ window.StocklyApp = (() => {
     `;
   }
 
+  function iniciarDragDropCompras(wrap) {
+    if (comprasSortable) {
+      try { comprasSortable.destroy(); } catch {}
+      comprasSortable = null;
+    }
+
+    if (!wrap || typeof Sortable === 'undefined') return;
+    if (wrap.querySelectorAll('.stk-compra-col[data-pedido-id]').length < 2) return;
+
+    comprasSortable = Sortable.create(wrap, {
+      animation: 180,
+      easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+      draggable: '.stk-compra-col',
+      filter: 'button, a, input, select',
+      preventOnFilter: false,
+      ghostClass: 'stk-compra-col-ghost',
+      chosenClass: 'stk-compra-col-chosen',
+      dragClass: 'stk-compra-col-drag',
+      // No tablet/celular exige segurar ~180ms para diferenciar rolagem de arraste
+      delay: 180,
+      delayOnTouchOnly: true,
+      touchStartThreshold: 6,
+      onStart: () => {
+        arrastandoCompra = true;
+        wrap.classList.add('is-dragging');
+      },
+      onEnd: async (evt) => {
+        wrap.classList.remove('is-dragging');
+        setTimeout(() => { arrastandoCompra = false; }, 160);
+
+        if (evt.oldIndex === evt.newIndex) return;
+
+        const ids = Array.from(wrap.querySelectorAll('.stk-compra-col[data-pedido-id]'))
+          .map(el => Number(el.dataset.pedidoId))
+          .filter(n => n > 0);
+
+        if (ids.length < 2) return;
+
+        try {
+          const res = await StocklyAPI.request('/compras/reordenar', {
+            method: 'PUT',
+            body: JSON.stringify({ ids })
+          });
+
+          if (Array.isArray(res?.ordens)) {
+            const mapaOrd = new Map(res.ordens.map(o => [Number(o.id), Number(o.ordem_exibicao)]));
+            comprasCache.forEach(item => {
+              if (mapaOrd.has(Number(item.id))) {
+                item.ordem_exibicao = mapaOrd.get(Number(item.id));
+              }
+            });
+
+            // Se ainda houver algum pedido sem ordem em cache, ressincroniza silenciosamente
+            if (comprasCache.some(x => x.ordem_exibicao === null || x.ordem_exibicao === undefined)) {
+              comprasCache = await StocklyAPI.request('/compras');
+            } else {
+              comprasCache.sort((a, b) => {
+                const oa = Number(a.ordem_exibicao);
+                const ob = Number(b.ordem_exibicao);
+                if (oa !== ob) return oa - ob;
+                const da = String(a.data_pedido || '');
+                const db = String(b.data_pedido || '');
+                if (da !== db) return db.localeCompare(da);
+                return Number(b.id) - Number(a.id);
+              });
+            }
+          }
+
+          StocklyUI.toast('Ordem dos pedidos salva!', 'success', 1800);
+        } catch (err) {
+          StocklyUI.toast(err.message || 'Não foi possível salvar a ordem.', 'error');
+          await loadCompras();
+        }
+      }
+    });
+  }
+
   function renderCompras() {
     const wrap = document.getElementById('listaCompras');
     if (!wrap) return;
@@ -1293,28 +1372,33 @@ window.StocklyApp = (() => {
       const prevFmt = p.previsao_entrega ? fmtDataBR(p.previsao_entrega) : 'A definir';
 
       return `
-        <div class="col-12 col-md-6 col-xl-4">
-          <div class="stk-compra-card is-clickable d-flex flex-column ${cancelado ? 'is-canceled' : ''}"
+        <div class="col-12 col-md-6 col-xl-4 stk-compra-col" data-pedido-id="${p.id}">
+          <div class="stk-compra-card is-clickable d-flex flex-column ${cancelado ? 'is-canceled' : ''} ${atrasado ? 'is-atrasado' : ''}"
             role="button"
             tabindex="0"
-            onclick="StocklyApp.abrirDetalhePedido(${p.id})"
+            onclick="if (event.target.closest('.stk-compra-drag-handle')) return; StocklyApp.abrirDetalhePedido(${p.id});"
             onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();StocklyApp.abrirDetalhePedido(${p.id});}"
-            title="Clique para ver todas as informações do pedido ${escAttr(codigo)}">
+            title="Clique para ver detalhes ou arraste para reorganizar">
 
             <div class="stk-compra-header">
-              <div class="d-flex align-items-center gap-2 min-w-0">
-                <span class="stk-compra-code">${escHtml(codigo)}</span>
-                <span class="badge bg-white text-secondary border fw-normal text-truncate">${escHtml(p.categoria)}</span>
+              <div class="d-flex align-items-center gap-1 min-w-0 flex-nowrap">
+                <span class="stk-compra-drag-handle" title="Arraste para reorganizar">
+                  <i class="ph-bold ph-dots-six-vertical"></i>
+                </span>
+                <span class="stk-compra-code flex-shrink-0">${escHtml(codigo)}</span>
               </div>
-              <div class="d-flex align-items-center gap-1 flex-shrink-0">
-                ${atrasado ? '<span class="badge bg-danger-subtle text-danger fw-medium">Atrasado</span>' : ''}
+              <div class="d-flex align-items-center gap-1 flex-shrink-0 flex-nowrap">
+                ${atrasado ? '<span class="badge bg-danger-subtle text-danger border border-danger-subtle fw-medium stk-compra-atraso-badge">Atrasado</span>' : ''}
                 ${statusPedidoBadge(p.status)}
               </div>
             </div>
 
             <div class="stk-compra-body stk-compra-resumo flex-grow-1">
               <div class="d-flex justify-content-between align-items-center gap-2">
-                <div class="stk-compra-forn" title="${escAttr(p.fornecedor)}">${escHtml(p.fornecedor)}</div>
+                <div class="d-flex align-items-center gap-2 min-w-0">
+                  <div class="stk-compra-forn text-truncate" title="${escAttr(p.fornecedor)}">${escHtml(p.fornecedor)}</div>
+                  <span class="badge bg-white text-secondary border fw-normal text-truncate stk-compra-cat-badge flex-shrink-0" title="${escAttr(p.categoria)}">${escHtml(p.categoria)}</span>
+                </div>
                 <span class="stk-compra-open-hint d-inline-flex align-items-center gap-1 flex-shrink-0">
                   Detalhes <i class="ph-bold ph-arrow-right"></i>
                 </span>
@@ -1351,6 +1435,7 @@ window.StocklyApp = (() => {
     `;
 
     renderPaginacaoCompras(totalItens, totalPaginas, inicioIdx, fimIdx);
+    iniciarDragDropCompras(wrap);
   }
 
   async function loadCompras() {
@@ -1378,6 +1463,7 @@ window.StocklyApp = (() => {
   }
 
   function abrirDetalhePedido(pedidoId) {
+    if (arrastandoCompra) return;
     const p = comprasCache.find(x => x.id === pedidoId);
     if (!p || !modalDetalhePedido) return;
 
