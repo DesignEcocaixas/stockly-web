@@ -251,10 +251,58 @@ window.StocklyApp = (() => {
     // Limpa o formulário de Novo Pedido sempre que o modal fecha
     document.getElementById('modalNovoPedido')?.addEventListener('hidden.bs.modal', resetNovoPedidoForm);
 
+    let ultimaFotoTopoUrl = null;
+    const renderUsuarioTopo = (u) => {
+      const nome = u?.nome || 'Usuário';
+      document.getElementById('topUserName').textContent = nome;
+      document.getElementById('greetName').textContent = nome.split(' ')[0];
+
+      const avatarEl = document.getElementById('topUserAvatar');
+      if (!avatarEl) return;
+
+      const url = u?.foto_url || null;
+      if (url && url === ultimaFotoTopoUrl && avatarEl.querySelector('img')) return;
+      ultimaFotoTopoUrl = url;
+
+      avatarEl.innerHTML = '';
+      if (!url) {
+        avatarEl.innerHTML = '<i class="ph-fill ph-user-circle fs-4"></i>';
+        return;
+      }
+
+      const img = document.createElement('img');
+      img.src = url;
+      img.alt = nome;
+      img.className = 'stk-topbar-avatar-img';
+      img.referrerPolicy = 'no-referrer';
+      img.onerror = () => {
+        console.warn('[Stockly Avatar] Falha ao carregar foto:', url);
+        if (avatarEl.contains(img)) {
+          ultimaFotoTopoUrl = null;
+          avatarEl.innerHTML = '<i class="ph-fill ph-user-circle fs-4"></i>';
+        }
+      };
+      avatarEl.appendChild(img);
+    };
+
     const user = StocklyAPI.getUser();
-    document.getElementById('topUserName').textContent = user?.nome || 'Usuário';
-    document.getElementById('greetName').textContent = (user?.nome || 'gestor').split(' ')[0];
+    renderUsuarioTopo(user);
     document.getElementById('btnLogout').addEventListener('click', StocklyAPI.logout);
+
+    // Busca foto e nome atualizados no Ecoflow sem exigir novo login
+    StocklyAPI.request('/auth/me')
+      .then(res => {
+        const perfil = res?.user || res;
+        if (!perfil?.id) return;
+        renderUsuarioTopo(perfil);
+        try {
+          if (localStorage.getItem('stockly_user') !== null) {
+            const salvo = StocklyAPI.getUser() || {};
+            localStorage.setItem('stockly_user', JSON.stringify({ ...salvo, ...perfil }));
+          }
+        } catch {}
+      })
+      .catch(() => {});
 
     document.getElementById('btnAlertasTop')?.addEventListener('click', () => switchView('inicio'));
 
