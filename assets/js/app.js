@@ -3534,6 +3534,7 @@ window.StocklyApp = (() => {
       titulo: rep.titulo,
       subtitulo: rep.subtitulo,
       resumo: rep.resumo,
+      agrupar_por: rep.agrupar_por || null,
       colunas: indices.map(i => rep.colunas[i]),
       linhas: rep.linhas.map(linha => indices.map(i => linha[i]))
     };
