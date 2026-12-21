@@ -358,7 +358,7 @@
               <div class="d-flex flex-wrap gap-2 mb-3">
                 <select id="filtroSupCategoria" class="form-select form-select-sm" style="width:auto;"></select>
                 <input type="search" id="filtroSupBusca" class="form-control form-control-sm" style="max-width:260px;"
-                  placeholder="Buscar medida, modelo ou caixas...">
+                  placeholder="Buscar medida, modelo, caixas ou fornecedor...">
               </div>
               <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0 small">
@@ -368,6 +368,7 @@
                       <th>Material</th>
                       <th>Medida</th>
                       <th>Modelo</th>
+                      <th>Fornecedor</th>
                       <th>Modelos da Chapa</th>
                       <th>Un. Estoque / Compra</th>
                       <th class="text-end">Ações</th>
@@ -1212,6 +1213,11 @@
               <input type="text" id="insumoRef" class="form-control"
                 placeholder="Opcional — separe por vírgula (Ex: Pizza 35cm, Pizza 30cm)">
             </div>
+            <div class="col-12" id="wrapInsumoFornecedor">
+              <label class="form-label small fw-medium" for="insumoFornEstoque">Fornecedor</label>
+              <select id="insumoFornEstoque" class="form-select form-select-sm"></select>
+              <div class="form-text small d-none" id="insumoFornHint"></div>
+            </div>
             <div class="col-12 border-top pt-3" id="blocoEstoqueInicial">
               <div class="form-check mb-2">
                 <input class="form-check-input" type="checkbox" id="insumoIniciarEstoque" checked>
@@ -1221,15 +1227,11 @@
               </div>
               <div class="row g-2" id="camposEstoqueInicial">
                 <div class="col-6">
-                  <label class="form-label small">Fornecedor no Estoque</label>
-                  <select id="insumoFornEstoque" class="form-select form-select-sm"></select>
-                </div>
-                <div class="col-3">
-                  <label class="form-label small">Saldo</label>
+                  <label class="form-label small">Saldo Inicial</label>
                   <input type="number" step="0.01" id="insumoSaldoIni" class="form-control form-control-sm" value="0">
                 </div>
-                <div class="col-3">
-                  <label class="form-label small">Mínimo</label>
+                <div class="col-6">
+                  <label class="form-label small">Mínimo Inicial</label>
                   <input type="number" step="0.01" id="insumoMinIni" class="form-control form-control-sm" value="1">
                 </div>
               </div>
