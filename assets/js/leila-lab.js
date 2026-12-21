@@ -223,7 +223,7 @@ window.LeilaLab = (() => {
       {
         alvo: 'label[for="labStPalavrasChave"]',
         title: 'Outras formas de perguntar',
-        content: 'Liste jeitos alternativos que a equipe usa para fazer a mesma pergunta, separados por vírgula (ex.: <em>quem aprova arte, falar com reni</em>). Qualquer um deles dispara esta resposta.'
+        content: 'Liste jeitos alternativos que a equipe usa para fazer a mesma pergunta, <strong>1 frase por linha</strong> (pode usar vírgulas normalmente). Qualquer linha cadastrada dispara esta resposta.'
       },
 
       // Aba 2: Entidades & Tipagem
@@ -806,6 +806,7 @@ window.LeilaLab = (() => {
       const res = await StocklyAPI.request('/assistente/lab/gerar-variacoes', {
         method: 'POST',
         body: JSON.stringify({
+          pergunta_original: document.getElementById('labStPergunta')?.value.trim() || '',
           resposta_corrigida: respostaBase,
           classe: document.getElementById('labStClasse').value,
           subtipo: document.getElementById('labStSubtipo').value.trim(),

@@ -715,10 +715,10 @@
 
                     <div class="mb-3">
                       <label class="form-label small fw-medium mb-1" for="labStPalavrasChave">
-                        Outras formas de perguntar (opcional, separe por vírgula)
+                        Outras formas de perguntar <span class="text-secondary fw-normal">(opcional — 1 frase por linha)</span>
                       </label>
-                      <input type="text" id="labStPalavrasChave" class="form-control form-control-sm"
-                        placeholder="Ex.: quem aprova arte, quem e o reni">
+                      <textarea id="labStPalavrasChave" class="form-control form-control-sm" rows="3"
+                        placeholder="Digite uma frase por linha (pode usar vírgulas normalmente)&#10;Ex.: Quem aprova a arte, Reni?&#10;Quem é o Renilson"></textarea>
                     </div>
 
                     <button type="submit" class="btn btn-stockly btn-sm w-100 py-2 fw-semibold">
@@ -1537,9 +1537,11 @@
                   placeholder="Escreva como a Leila deve responder da próxima vez..."></textarea>
               </div>
               <div>
-                <label class="form-label small fw-medium" for="fbPalavrasChave">Outras formas de perguntar (opcional)</label>
-                <input type="text" id="fbPalavrasChave" class="form-control form-control-sm"
-                  placeholder="Separe por vírgula (ex.: prazo entrega, tempo pedido)">
+                <label class="form-label small fw-medium" for="fbPalavrasChave">
+                  Outras formas de perguntar <span class="text-secondary fw-normal">(opcional — 1 frase por linha)</span>
+                </label>
+                <textarea id="fbPalavrasChave" class="form-control form-control-sm" rows="3"
+                  placeholder="Digite uma frase por linha (pode usar vírgulas normalmente)&#10;Ex.: Oi, tudo bem?&#10;Olá, Leila, bom dia"></textarea>
               </div>
             </div>
 
