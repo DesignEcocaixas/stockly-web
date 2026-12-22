@@ -2533,11 +2533,52 @@ window.StocklyApp = (() => {
     }
   }
 
+  function opcoesFornecedoresHtml(selectedId = '') {
+    return `<option value="">Selecione o fornecedor</option>` +
+      meta.fornecedores.map(f => {
+        const lbl = `${escHtml(f.nome)}${f.categoria_principal ? ` (${escHtml(f.categoria_principal)})` : ''}`;
+        const sel = String(f.id) === String(selectedId) ? 'selected' : '';
+        return `<option value="${f.id}" ${sel}>${lbl}</option>`;
+      }).join('');
+  }
+
+  function addLinhaFornecedorInsumo(vinculo = null, unidadeEstoque = '') {
+    const wrap = document.getElementById('linhasFornecedorInsumo');
+    if (!wrap) return;
+
+    const estoqueId = vinculo?.estoque_id ? String(vinculo.estoque_id) : '';
+    const fornId = vinculo?.fornecedor_id ? String(vinculo.fornecedor_id) : '';
+    const un = unidadeEstoque || wrap.dataset.unidade || 'un';
+    const saldoTxt = estoqueId
+      ? `Saldo: ${fmtQtd(vinculo.saldo_atual, un)} ${escHtml(un)}`
+      : 'Novo (saldo 0)';
+
+    const row = document.createElement('div');
+    row.className = 'd-flex align-items-center gap-2 linha-forn-insumo';
+    if (estoqueId) row.dataset.estoqueId = estoqueId;
+
+    row.innerHTML = `
+      <select class="form-select form-select-sm sel-forn-insumo flex-grow-1">
+        ${opcoesFornecedoresHtml(fornId)}
+      </select>
+      <span class="badge bg-light text-secondary border fw-normal text-nowrap flex-shrink-0"
+        title="Saldo atual desta posição no Estoque">${saldoTxt}</span>
+      <button type="button" class="btn btn-sm btn-link text-danger p-0 flex-shrink-0"
+        title="Remover vínculo"
+        onclick="this.closest('.linha-forn-insumo').remove()">
+        <i class="ph ph-trash fs-6"></i>
+      </button>
+    `;
+    wrap.appendChild(row);
+  }
+
   function abrirModalInsumo(id = null) {
     const ins = id ? meta.insumos.find(x => x.id === id) : null;
     const selForn = document.getElementById('insumoFornEstoque');
     const wrapForn = document.getElementById('wrapInsumoFornecedor');
-    const hintForn = document.getElementById('insumoFornHint');
+    const wrapFornEdit = document.getElementById('wrapInsumoFornecedoresEdit');
+    const linhasForn = document.getElementById('linhasFornecedorInsumo');
+    const hintFornEdit = document.getElementById('insumoFornEditHint');
 
     document.getElementById('insumoModalTitulo').textContent = ins ? 'Editar Insumo' : 'Novo Insumo';
     document.getElementById('insumoId').value = ins?.id || '';
@@ -2552,40 +2593,33 @@ window.StocklyApp = (() => {
     document.getElementById('camposEstoqueInicial').classList.remove('d-none');
     document.getElementById('blocoEstoqueInicial').classList.toggle('d-none', Boolean(ins));
 
-    if (wrapForn) wrapForn.classList.remove('d-none');
-    if (selForn) {
-      if (ins) {
-        const qtdReg = Number(ins.qtd_registros_estoque || 0);
-        const multiFornecedor = qtdReg > 1;
-        const fornAtual = ins.fornecedor_id ? String(ins.fornecedor_id) : '';
+    if (ins) {
+      wrapForn?.classList.add('d-none');
+      wrapFornEdit?.classList.remove('d-none');
 
-        selForn.disabled = multiFornecedor;
-        selForn.value = fornAtual;
-        selForn.dataset.orig = fornAtual;
+      if (linhasForn) {
+        linhasForn.innerHTML = '';
+        linhasForn.dataset.unidade = ins.unidade_estoque || 'un';
+        const vinculos = Array.isArray(ins.vinculos_estoque) ? ins.vinculos_estoque : [];
 
-        if (hintForn) {
-          if (multiFornecedor) {
-            hintForn.textContent = `Este insumo possui ${qtdReg} registros no Estoque (${ins.fornecedores || 'múltiplos fornecedores'}). Gerencie os vínculos diretamente na tela de Estoque.`;
-            hintForn.classList.remove('d-none');
-          } else if (qtdReg === 0 && !fornAtual) {
-            hintForn.textContent = 'Ao selecionar um fornecedor, este insumo também será adicionado ao Estoque (saldo 0 e mínimo 1).';
-            hintForn.classList.remove('d-none');
-          } else if (qtdReg === 0 && fornAtual) {
-            hintForn.textContent = 'Fornecedor identificado em pedidos anteriores (ainda sem registro no Estoque). Alterá-lo criará o vínculo no Estoque com saldo 0 e mínimo 1.';
-            hintForn.classList.remove('d-none');
-          } else {
-            hintForn.textContent = '';
-            hintForn.classList.add('d-none');
-          }
+        if (vinculos.length) {
+          vinculos.forEach(v => addLinhaFornecedorInsumo(v, ins.unidade_estoque));
+        } else {
+          addLinhaFornecedorInsumo(null, ins.unidade_estoque);
         }
-      } else {
+
+        if (hintFornEdit) {
+          hintFornEdit.textContent = vinculos.length
+            ? 'Altere o fornecedor de cada registro, clique em Adicionar para incluir outro ou na lixeira para remover (se não houver movimentações).'
+            : 'Selecione um fornecedor para vincular este insumo ao Estoque (inicia com saldo 0 e mínimo 1).';
+        }
+      }
+    } else {
+      wrapForn?.classList.remove('d-none');
+      wrapFornEdit?.classList.add('d-none');
+      if (selForn) {
         selForn.disabled = false;
         selForn.value = '';
-        selForn.dataset.orig = '';
-        if (hintForn) {
-          hintForn.textContent = '';
-          hintForn.classList.add('d-none');
-        }
       }
     }
 
@@ -2616,7 +2650,6 @@ window.StocklyApp = (() => {
       }
     }
 
-    const selForn = document.getElementById('insumoFornEstoque');
     const payload = {
       categoria_id: categoriaId,
       material,
@@ -2629,9 +2662,19 @@ window.StocklyApp = (() => {
     };
 
     if (!id) {
-      payload.fornecedor_id = selForn.value;
-    } else if (!selForn.disabled && selForn.value !== (selForn.dataset.orig || '')) {
-      payload.fornecedor_id = selForn.value;
+      payload.fornecedor_id = document.getElementById('insumoFornEstoque').value;
+    } else {
+      const vinculos = Array.from(document.querySelectorAll('#linhasFornecedorInsumo .linha-forn-insumo')).map(r => ({
+        estoque_id: r.dataset.estoqueId ? Number(r.dataset.estoqueId) : null,
+        fornecedor_id: r.querySelector('.sel-forn-insumo').value || null
+      }));
+
+      const idsForn = vinculos.map(v => v.fornecedor_id).filter(Boolean);
+      if (new Set(idsForn).size !== idsForn.length) {
+        return StocklyUI.toast('Não selecione o mesmo fornecedor mais de uma vez neste insumo.', 'warning');
+      }
+
+      payload.vinculos_estoque = vinculos;
     }
 
     StocklyUI.setLoading('#insumoModalBody', true);
@@ -4042,6 +4085,7 @@ window.StocklyApp = (() => {
     abrirModalFornecedor,
     desativarFornecedor,
     abrirModalInsumo,
+    addLinhaFornecedorInsumo,
     desativarInsumo,
     abrirDetalheKpi,
     abrirAjusteDoKpi,
