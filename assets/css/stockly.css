@@ -2378,6 +2378,15 @@ tr.stk-row-clickable:hover > td {
   display: block;
 }
 
+/* Linha branca separadora de grupos nas tabelas da Leila */
+.stk-table-sep td {
+  height: 12px;
+  padding: 0 !important;
+  background: #ffffff !important;
+  border-left-color: transparent !important;
+  border-right-color: transparent !important;
+}
+
 @keyframes stk-step-fade {
   0%   { opacity: 1; }
   100% { opacity: 0.2; }

@@ -3284,7 +3284,11 @@ window.StocklyApp = (() => {
                 <tr>${bloco.tabela.colunas.map(c => `<th>${escHtml(c)}</th>`).join('')}</tr>
               </thead>
               <tbody>
-                ${bloco.tabela.linhas.map(l => `<tr>${l.map(v => `<td>${escHtml(v)}</td>`).join('')}</tr>`).join('')}
+                ${bloco.tabela.linhas.map(l =>
+                  l.every(v => v === '' || v === null || v === undefined)
+                    ? `<tr class="stk-table-sep"><td colspan="${bloco.tabela.colunas.length}"></td></tr>`
+                    : `<tr>${l.map(v => `<td>${escHtml(v)}</td>`).join('')}</tr>`
+                ).join('')}
               </tbody>
             </table>
           </div>
@@ -3466,7 +3470,11 @@ window.StocklyApp = (() => {
               <tr>${data.tabela.colunas.map(c => `<th>${escHtml(c)}</th>`).join('')}</tr>
             </thead>
             <tbody>
-              ${data.tabela.linhas.map(l => `<tr>${l.map(v => `<td>${escHtml(v)}</td>`).join('')}</tr>`).join('')}
+              ${data.tabela.linhas.map(l =>
+                l.every(v => v === '' || v === null || v === undefined)
+                  ? `<tr class="stk-table-sep"><td colspan="${data.tabela.colunas.length}"></td></tr>`
+                  : `<tr>${l.map(v => `<td>${escHtml(v)}</td>`).join('')}</tr>`
+              ).join('')}
             </tbody>
           </table>
         </div>
