@@ -10,6 +10,7 @@ window.StocklyApp = (() => {
   let estoqueCategoriaAtiva = '';
   let estoqueCategoriaInit = false;
   let comprasCache = [];
+  const buscaGlobalCache = { estoque: [], compras: [], ts: 0, promise: null };
   let comprasPaginaAtual = 1;
   const COMPRAS_POR_PAGINA = 9;
   let comprasSortable = null;
@@ -392,6 +393,7 @@ window.StocklyApp = (() => {
     });
 
     iniciarBotaoLeila();
+    iniciarPesquisaGlobal();
     iniciarSwipeChatLeila();
     window.LeilaLab?.verificarAcessoAdmin();
     await loadMeta();
@@ -509,6 +511,26 @@ window.StocklyApp = (() => {
         filtroCompForn.value = prevForn;
       }
 
+      const fornCatSel = document.getElementById('fornCategoria');
+      if (fornCatSel) {
+        fornCatSel.innerHTML =
+          `<option value="">Selecione a categoria principal (opcional)</option>` +
+          meta.categorias.map(c => `<option value="${c.id}">${escHtml(c.nome)}</option>`).join('');
+      }
+      const insCatSel = document.getElementById('insumoCategoria');
+      if (insCatSel) {
+        insCatSel.innerHTML =
+          `<option value="">Selecione a categoria</option>` +
+          meta.categorias.map(c => `<option value="${c.id}">${escHtml(c.nome)}</option>`).join('');
+      }
+      const insFornSel = document.getElementById('insumoFornEstoque');
+      if (insFornSel) {
+        insFornSel.innerHTML =
+          `<option value="">Selecione o fornecedor</option>` +
+          meta.fornecedores.map(f => `<option value="${f.id}">${escHtml(f.nome)}${f.categoria_principal ? ` (${escHtml(f.categoria_principal)})` : ''}</option>`).join('');
+      }
+
+      buscaGlobalCache.ts = 0;
       resetNovoPedidoForm();
     } catch (err) {
       StocklyUI.toast(err.message, 'error');
@@ -932,7 +954,7 @@ window.StocklyApp = (() => {
               <th>Tamanho</th>
               <th>Fornecedor</th>
               <th>Saldo(Pallet)</th>
-              <th>Mínimo(Pallet)</th>
+              <th>Mín.(Pallet)</th>
               <th>Chapas</th>
               <th>Status</th>
               <th class="text-end">Editar</th>
@@ -1137,7 +1159,8 @@ window.StocklyApp = (() => {
 
   function abrirAjuste(estoqueId) {
     const item = estoqueCache.find(x => x.estoque_id === estoqueId)
-      || alertasCache.find(x => x.estoque_id === estoqueId);
+      || alertasCache.find(x => x.estoque_id === estoqueId)
+      || buscaGlobalCache.estoque.find(x => x.estoque_id === estoqueId);
     if (!item) return;
 
     const isPallet = item.unidade_estoque === 'pallet';
@@ -1215,6 +1238,7 @@ window.StocklyApp = (() => {
           motivo: document.getElementById('ajusteMotivo').value
         })
       });
+      buscaGlobalCache.ts = 0;
       modalAjuste.hide();
       StocklyUI.toast('Saldo de estoque atualizado!', 'success');
       if (!document.getElementById('view-estoque').classList.contains('d-none')) await loadEstoque();
@@ -1529,7 +1553,8 @@ window.StocklyApp = (() => {
 
   function abrirDetalhePedido(pedidoId) {
     if (arrastandoCompra) return;
-    const p = comprasCache.find(x => x.id === pedidoId);
+    const p = comprasCache.find(x => x.id === pedidoId)
+      || buscaGlobalCache.compras.find(x => x.id === pedidoId);
     if (!p || !modalDetalhePedido) return;
 
     const codigo = p.codigo_pedido || '#' + p.id;
@@ -2752,6 +2777,307 @@ window.StocklyApp = (() => {
     } finally {
       StocklyUI.setLoading('#movimentacoesCard', false);
     }
+  }
+
+  // ==================== PESQUISA GLOBAL NA BARRA SUPERIOR ====================
+  function normBuscaGlobal(txt = '') {
+    return String(txt || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/×/g, 'x')
+      .replace(/\s*x\s*/g, 'x')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function casaBuscaGlobal(alvo, tokens) {
+    if (!tokens.length) return false;
+    const norm = normBuscaGlobal(alvo);
+    return tokens.every(tk => norm.includes(tk));
+  }
+
+  async function garantirDadosPesquisaGlobal() {
+    const agora = Date.now();
+    if (buscaGlobalCache.ts && (agora - buscaGlobalCache.ts) < 45000) return;
+    if (buscaGlobalCache.promise) return buscaGlobalCache.promise;
+
+    buscaGlobalCache.promise = Promise.allSettled([
+      StocklyAPI.request('/estoque'),
+      StocklyAPI.request('/compras')
+    ]).then(([resEst, resComp]) => {
+      if (resEst.status === 'fulfilled' && Array.isArray(resEst.value)) {
+        buscaGlobalCache.estoque = resEst.value;
+      }
+      if (resComp.status === 'fulfilled' && Array.isArray(resComp.value)) {
+        buscaGlobalCache.compras = resComp.value;
+        if (!comprasCache.length) comprasCache = resComp.value;
+      }
+      buscaGlobalCache.ts = Date.now();
+    }).finally(() => {
+      buscaGlobalCache.promise = null;
+    });
+
+    return buscaGlobalCache.promise;
+  }
+
+  function fecharPesquisaGlobal() {
+    const drop = document.getElementById('topGlobalSearchResults');
+    if (drop) drop.classList.add('d-none');
+  }
+
+  function abrirResultadoPesquisaGlobal(tipo, id) {
+    const numId = Number(id);
+    fecharPesquisaGlobal();
+    document.getElementById('topGlobalSearch')?.blur();
+
+    if (tipo === 'estoque') return abrirAjuste(numId);
+    if (tipo === 'compra') return abrirDetalhePedido(numId);
+    if (tipo === 'insumo') return abrirModalInsumo(numId);
+    if (tipo === 'fornecedor') return abrirModalFornecedor(numId);
+  }
+
+  function iniciarPesquisaGlobal() {
+    const wrap = document.getElementById('topSearchWrap');
+    const inp = document.getElementById('topGlobalSearch');
+    const clearBtn = document.getElementById('topGlobalSearchClear');
+    const drop = document.getElementById('topGlobalSearchResults');
+    if (!wrap || !inp || !drop) return;
+
+    let indiceAtivo = -1;
+
+    const atualizarAtivo = () => {
+      const itens = drop.querySelectorAll('.stk-top-search-item');
+      itens.forEach((el, idx) => {
+        const ativo = idx === indiceAtivo;
+        el.classList.toggle('is-active', ativo);
+        if (ativo) el.scrollIntoView({ block: 'nearest' });
+      });
+    };
+
+    const renderResultados = () => {
+      const bruto = inp.value.trim();
+      clearBtn?.classList.toggle('d-none', !bruto);
+
+      if (!bruto) {
+        indiceAtivo = -1;
+        drop.classList.add('d-none');
+        drop.innerHTML = '';
+        return;
+      }
+
+      const tokens = normBuscaGlobal(bruto).split(' ').filter(Boolean);
+      const carregando = Boolean(buscaGlobalCache.promise);
+
+      const estBase = buscaGlobalCache.estoque.length ? buscaGlobalCache.estoque : estoqueCache;
+      const compBase = buscaGlobalCache.compras.length ? buscaGlobalCache.compras : comprasCache;
+
+      const estHits = estBase.filter(r =>
+        casaBuscaGlobal(`${r.categoria || ''} ${r.material || ''} ${r.medida || ''} ${r.modelo || ''} ${r.fornecedor || ''} ${r.chapa_modelos || ''} ${r.observacao || ''}`, tokens)
+      ).slice(0, 6);
+
+      const compHits = compBase.filter(p => {
+        const itensTxt = (p.itens || []).map(it => `${it.medida || ''} ${it.modelo || ''} ${it.material || ''}`).join(' ');
+        return casaBuscaGlobal(`${p.codigo_pedido || '#' + p.id} ${p.fornecedor || ''} ${p.categoria || ''} ${p.status || ''} ${itensTxt}`, tokens);
+      }).slice(0, 5);
+
+      const insHits = (meta.insumos || []).filter(i =>
+        casaBuscaGlobal(`${i.categoria || ''} ${i.material || ''} ${i.medida || ''} ${i.modelo || ''} ${i.fornecedores || ''} ${i.chapa_modelos || ''}`, tokens)
+      ).slice(0, 5);
+
+      const fornHits = (meta.fornecedores || []).filter(f =>
+        casaBuscaGlobal(`${f.nome || ''} ${f.categoria_principal || ''} ${f.contato || ''} ${f.observacao || ''}`, tokens)
+      ).slice(0, 4);
+
+      const grupos = [];
+
+      if (estHits.length) {
+        grupos.push({
+          titulo: 'Estoque',
+          qtd: estHits.length,
+          itensHtml: estHits.map(r => {
+            const titulo = `${r.medida ? r.medida + ' — ' : ''}${r.modelo}${r.material && r.material !== 'NA' ? ' (' + r.material + ')' : ''}`;
+            const sub = `${r.fornecedor || 'Sem fornecedor'} • Saldo: ${fmtQtd(r.saldo_atual, r.unidade_estoque)} ${r.unidade_estoque || ''}`;
+            return `
+              <button type="button" class="stk-top-search-item" role="option"
+                onclick="StocklyApp.abrirResultadoPesquisaGlobal('estoque', ${r.estoque_id})">
+                <div class="d-flex align-items-center gap-2 min-w-0">
+                  <span class="stk-top-search-item-ico"><i class="ph ph-cube"></i></span>
+                  <div class="min-w-0">
+                    <div class="stk-top-search-item-title text-truncate">${escHtml(titulo)}</div>
+                    <div class="stk-top-search-item-sub text-truncate">${escHtml(sub)}</div>
+                  </div>
+                </div>
+                <div class="flex-shrink-0">${alertaBadge(r.estado_alerta)}</div>
+              </button>
+            `;
+          }).join('')
+        });
+      }
+
+      if (compHits.length) {
+        grupos.push({
+          titulo: 'Pedidos de Compra',
+          qtd: compHits.length,
+          itensHtml: compHits.map(p => {
+            const cod = p.codigo_pedido || '#' + p.id;
+            const qtdItens = (p.itens || []).length;
+            const sub = `${p.categoria || ''} • ${qtdItens} ${qtdItens === 1 ? 'item' : 'itens'} • ${fmtDataBR(p.data_pedido) || '-'}`;
+            return `
+              <button type="button" class="stk-top-search-item" role="option"
+                onclick="StocklyApp.abrirResultadoPesquisaGlobal('compra', ${p.id})">
+                <div class="d-flex align-items-center gap-2 min-w-0">
+                  <span class="stk-top-search-item-ico"><i class="ph ph-shopping-cart"></i></span>
+                  <div class="min-w-0">
+                    <div class="stk-top-search-item-title text-truncate">${escHtml(cod)} — ${escHtml(p.fornecedor || '')}</div>
+                    <div class="stk-top-search-item-sub text-truncate">${escHtml(sub)}</div>
+                  </div>
+                </div>
+                <div class="flex-shrink-0">${statusPedidoBadge(p.status)}</div>
+              </button>
+            `;
+          }).join('')
+        });
+      }
+
+      if (insHits.length) {
+        grupos.push({
+          titulo: 'Catálogo de Insumos',
+          qtd: insHits.length,
+          itensHtml: insHits.map(i => {
+            const titulo = `${i.medida ? i.medida + ' — ' : ''}${i.modelo}${i.material && i.material !== 'NA' ? ' (' + i.material + ')' : ''}`;
+            const sub = [i.categoria, i.fornecedores].filter(Boolean).join(' • ');
+            return `
+              <button type="button" class="stk-top-search-item" role="option"
+                onclick="StocklyApp.abrirResultadoPesquisaGlobal('insumo', ${i.id})">
+                <div class="d-flex align-items-center gap-2 min-w-0">
+                  <span class="stk-top-search-item-ico"><i class="ph ph-stack"></i></span>
+                  <div class="min-w-0">
+                    <div class="stk-top-search-item-title text-truncate">${escHtml(titulo)}</div>
+                    <div class="stk-top-search-item-sub text-truncate">${escHtml(sub || '-')}</div>
+                  </div>
+                </div>
+                <span class="badge bg-light text-secondary border fw-normal flex-shrink-0">Editar</span>
+              </button>
+            `;
+          }).join('')
+        });
+      }
+
+      if (fornHits.length) {
+        grupos.push({
+          titulo: 'Fornecedores',
+          qtd: fornHits.length,
+          itensHtml: fornHits.map(f => {
+            const sub = [f.categoria_principal, f.contato, f.prazo_medio_dias ? `${f.prazo_medio_dias} dias` : '']
+              .filter(Boolean)
+              .join(' • ');
+            return `
+              <button type="button" class="stk-top-search-item" role="option"
+                onclick="StocklyApp.abrirResultadoPesquisaGlobal('fornecedor', ${f.id})">
+                <div class="d-flex align-items-center gap-2 min-w-0">
+                  <span class="stk-top-search-item-ico"><i class="ph ph-buildings"></i></span>
+                  <div class="min-w-0">
+                    <div class="stk-top-search-item-title text-truncate">${escHtml(f.nome)}</div>
+                    <div class="stk-top-search-item-sub text-truncate">${escHtml(sub || 'Fornecedor ativo')}</div>
+                  </div>
+                </div>
+                <span class="badge bg-light text-secondary border fw-normal flex-shrink-0">Abrir</span>
+              </button>
+            `;
+          }).join('')
+        });
+      }
+
+      if (!grupos.length) {
+        drop.innerHTML = carregando
+          ? `<div class="stk-top-search-empty d-flex align-items-center justify-content-center gap-2">
+               <span class="stk-btn-spinner" aria-hidden="true">${'<span></span>'.repeat(12)}</span>
+               <span>Buscando itens no Stockly...</span>
+             </div>`
+          : `<div class="stk-top-search-empty">
+               <i class="ph ph-magnifying-glass d-block fs-4 mb-1 opacity-50"></i>
+               Nenhum item encontrado para <strong>"${escHtml(bruto)}"</strong>.
+             </div>`;
+      } else {
+        const totalVisiveis = estHits.length + compHits.length + insHits.length + fornHits.length;
+        drop.innerHTML = grupos.map(g => `
+          <div class="stk-top-search-group">
+            <span>${g.titulo}</span>
+            <span>${g.qtd}</span>
+          </div>
+          ${g.itensHtml}
+        `).join('') + `
+          <div class="stk-top-search-footer">
+            <span>${totalVisiveis} ${totalVisiveis === 1 ? 'resultado exibido' : 'resultados exibidos'}${carregando ? ' • sincronizando...' : ''}</span>
+            <span class="d-none d-sm-inline">↑↓ navegar • Enter abrir • Esc fechar</span>
+          </div>
+        `;
+      }
+
+      indiceAtivo = -1;
+      drop.classList.remove('d-none');
+    };
+
+    inp.addEventListener('focus', () => {
+      garantirDadosPesquisaGlobal().then(() => {
+        if (inp.value.trim() && document.activeElement === inp) renderResultados();
+      });
+      if (inp.value.trim()) renderResultados();
+    });
+
+    inp.addEventListener('input', () => {
+      if (!buscaGlobalCache.ts && !buscaGlobalCache.promise) {
+        garantirDadosPesquisaGlobal().then(() => {
+          if (inp.value.trim()) renderResultados();
+        });
+      }
+      renderResultados();
+    });
+
+    inp.addEventListener('keydown', (e) => {
+      const itens = drop.querySelectorAll('.stk-top-search-item');
+      if (e.key === 'Escape') {
+        fecharPesquisaGlobal();
+        inp.blur();
+        return;
+      }
+      if (!itens.length || drop.classList.contains('d-none')) return;
+
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        indiceAtivo = (indiceAtivo + 1) % itens.length;
+        atualizarAtivo();
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        indiceAtivo = indiceAtivo <= 0 ? itens.length - 1 : indiceAtivo - 1;
+        atualizarAtivo();
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        const alvo = indiceAtivo >= 0 ? itens[indiceAtivo] : itens[0];
+        alvo?.click();
+      }
+    });
+
+    clearBtn?.addEventListener('click', () => {
+      inp.value = '';
+      renderResultados();
+      inp.focus();
+    });
+
+    // Fecha ao clicar fora
+    document.addEventListener('click', (e) => {
+      if (!wrap.contains(e.target)) fecharPesquisaGlobal();
+    });
+
+    // Atalho global Ctrl+K (ou Cmd+K) para focar a barra de pesquisa
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        inp.focus();
+        inp.select();
+      }
+    });
   }
 
   function iniciarBotaoLeila() {
@@ -4541,6 +4867,7 @@ window.StocklyApp = (() => {
     abrirModalEnsinarChapa,
     abrirFeedbackLeila,
     abrirImagemLeila,
+    abrirResultadoPesquisaGlobal,
     copiarMensagemChat,
     baixarRelatorioChat,
     treinarPadroes,
