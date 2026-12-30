@@ -1030,17 +1030,103 @@ h1, h2, h3, h4, h5, .font-display {
 
 /* ==================== BOTÃO LÍQUIDO METAMÓRFICO — LEILA ==================== */
 .stk-leila-fab {
+  --leila-gap-left: 24px;
+  --leila-gap-right: 24px;
+  --leila-gap-bottom: 24px;
+  --leila-gap-top: 78px;
   position: fixed;
-  right: 24px;
-  bottom: 24px;
+  right: var(--leila-gap-right);
+  bottom: var(--leila-gap-bottom);
+  left: auto;
+  top: auto;
   z-index: 1040;
   border: 0;
   padding: 0;
   background: transparent;
-  cursor: pointer;
+  cursor: grab;
   outline: none;
   user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
   -webkit-tap-highlight-color: transparent;
+}
+
+.stk-leila-fab.pos-bottom-right {
+  right: var(--leila-gap-right);
+  bottom: var(--leila-gap-bottom);
+  left: auto;
+  top: auto;
+}
+
+.stk-leila-fab.pos-bottom-left {
+  left: var(--leila-gap-left);
+  bottom: var(--leila-gap-bottom);
+  right: auto;
+  top: auto;
+}
+
+.stk-leila-fab.pos-top-right {
+  right: var(--leila-gap-right);
+  top: var(--leila-gap-top);
+  left: auto;
+  bottom: auto;
+}
+
+.stk-leila-fab.pos-top-left {
+  left: var(--leila-gap-left);
+  top: var(--leila-gap-top);
+  right: auto;
+  bottom: auto;
+}
+
+.stk-leila-fab.is-dragging {
+  cursor: grabbing !important;
+  transition: none !important;
+  z-index: 1060;
+}
+
+.stk-leila-fab.is-dragging .stk-leila-shell {
+  transform: scale(1.06);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.5),
+    0 18px 36px rgba(11, 37, 69, 0.38);
+}
+
+.stk-leila-fab.is-dragging .stk-leila-text-wrap,
+.stk-leila-fab.is-snapping .stk-leila-text-wrap {
+  grid-template-columns: 0fr !important;
+  margin-left: 0 !important;
+  opacity: 0 !important;
+}
+
+.stk-leila-fab.is-snapping {
+  transition:
+    left 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    top 0.38s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+.stk-leila-snap-guide {
+  position: fixed;
+  width: 56px;
+  height: 56px;
+  border-radius: 999px;
+  border: 2px dashed rgba(16, 185, 129, 0.75);
+  background: rgba(16, 185, 129, 0.12);
+  box-shadow: 0 0 0 6px rgba(16, 185, 129, 0.08);
+  pointer-events: none;
+  z-index: 1035;
+  opacity: 0;
+  transform: scale(0.85);
+  transition:
+    opacity 0.18s ease,
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    left 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    top 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.stk-leila-snap-guide.is-visible {
+  opacity: 1;
+  transform: scale(1);
 }
 
 /* Aura de brilho líquido externo */
@@ -1240,8 +1326,10 @@ h1, h2, h3, h4, h5, .font-display {
 
 @media (max-width: 576px) {
   .stk-leila-fab {
-    right: 16px;
-    bottom: 16px;
+    --leila-gap-left: 16px;
+    --leila-gap-right: 16px;
+    --leila-gap-bottom: 16px;
+    --leila-gap-top: 74px;
   }
 }
 
@@ -1249,19 +1337,60 @@ h1, h2, h3, h4, h5, .font-display {
   border-color: var(--stk-teal);
 }
 
-/* ===== CHAT LEILA: ANIMAÇÃO DE ENTRADA + DIGITANDO (ESTILO DIRECT) ===== */
-.stk-msg {
-  animation: stkMsgIn 0.22s ease-out both;
+/* ===== CHAT LEILA: ANIMAÇÃO RUBBER BAND (ENVIO E RECEBIMENTO) + DIGITANDO ===== */
+.stk-chat-messages,
+.stk-lab-chat-feed {
+  overflow-x: hidden;
 }
 
-@keyframes stkMsgIn {
-  from {
+.stk-msg {
+  will-change: transform, opacity;
+  animation: stkMsgRubberBot 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.stk-msg.user {
+  transform-origin: bottom right;
+  animation: stkMsgRubberUser 0.40s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.stk-msg.bot {
+  transform-origin: bottom left;
+  animation: stkMsgRubberBot 0.44s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes stkMsgRubberUser {
+  0% {
     opacity: 0;
-    transform: translateY(6px) scale(0.98);
+    transform: translate3d(10px, 10px, 0) scale3d(0.90, 0.90, 1);
   }
-  to {
+  48% {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translate3d(0, 0, 0) scale3d(1.028, 0.982, 1);
+  }
+  74% {
+    transform: translate3d(0, 0, 0) scale3d(0.994, 1.008, 1);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+  }
+}
+
+@keyframes stkMsgRubberBot {
+  0% {
+    opacity: 0;
+    transform: translate3d(-8px, 10px, 0) scale3d(0.94, 0.92, 1);
+  }
+  50% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale3d(1.016, 0.988, 1);
+  }
+  76% {
+    transform: translate3d(0, 0, 0) scale3d(0.996, 1.005, 1);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
   }
 }
 
@@ -1309,19 +1438,33 @@ h1, h2, h3, h4, h5, .font-display {
   }
 }
 
-/* ===== BOTÃO DE INTERROGAÇÃO (ENSINO/VALIDAÇÃO) EM CADA RESPOSTA DA LEILA ===== */
-.stk-msg.bot {
+/* ===== BOTÕES DE AÇÃO (COPIAR + ENSINO/VALIDAÇÃO) NAS MENSAGENS DO CHAT ===== */
+.stk-msg.bot,
+.stk-msg.user {
   position: relative;
 }
 
-.stk-msg.bot.has-feedback {
+.stk-msg.bot.has-copy,
+.stk-msg.user.has-copy {
   padding-right: 34px;
 }
 
-.stk-msg-help-btn {
+.stk-msg.bot.has-feedback {
+  padding-right: 60px;
+}
+
+.stk-msg-actions {
   position: absolute;
   top: 7px;
   right: 7px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  z-index: 2;
+}
+
+.stk-msg-help-btn,
+.stk-msg-action-btn {
   width: 22px;
   height: 22px;
   padding: 0;
@@ -1339,12 +1482,46 @@ h1, h2, h3, h4, h5, .font-display {
   transition: all 0.18s ease;
 }
 
-.stk-msg-help-btn:hover {
+/* Mantém compatibilidade caso algum botão '?' exista fora de .stk-msg-actions */
+.stk-msg-help-btn {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+}
+
+.stk-msg-actions .stk-msg-help-btn {
+  position: static;
+}
+
+.stk-msg-help-btn:hover,
+.stk-msg-action-btn:hover {
   opacity: 1;
   color: #0b2545;
   border-color: #10b981;
   background: #ecfdf5;
   transform: scale(1.08);
+}
+
+.stk-msg.user .stk-msg-action-btn {
+  border-color: rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.85);
+  opacity: 0.75;
+}
+
+.stk-msg.user .stk-msg-action-btn:hover {
+  opacity: 1;
+  color: #ffffff;
+  border-color: #a7f3d0;
+  background: rgba(16, 185, 129, 0.35);
+}
+
+.stk-msg-action-btn.is-copied,
+.stk-msg.user .stk-msg-action-btn.is-copied {
+  opacity: 1;
+  color: #059669;
+  border-color: #a7f3d0;
+  background: #ecfdf5;
 }
 
 .stk-msg-help-btn.is-approved {
@@ -1441,13 +1618,44 @@ h1, h2, h3, h4, h5, .font-display {
   transform: translateX(2px);
 }
 
-/* ===== CHAT LEILA: LAYOUT FLEX RESPONSIVO (MOBILE & DESKTOP) ===== */
+/* ===== CHAT LEILA: LAYOUT FLEX RESPONSIVO + SWIPE LATERAL ===== */
 .stk-assist-offcanvas {
   height: 100vh;
   height: 100dvh;
   max-height: 100dvh;
   display: flex;
   flex-direction: column;
+  will-change: transform;
+  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+/* Alça visual discreta na borda esquerda do chat aberto */
+.stk-assist-offcanvas::before {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 4px;
+  height: 44px;
+  border-radius: 999px;
+  background: rgba(11, 37, 69, 0.16);
+  pointer-events: none;
+  z-index: 30;
+}
+
+.stk-assist-offcanvas.is-swipe-preview {
+  visibility: visible !important;
+  transition: none !important;
+  box-shadow: -10px 0 32px rgba(11, 37, 69, 0.20);
+}
+
+.stk-assist-offcanvas.is-swipe-cancel {
+  visibility: visible !important;
+}
+
+.stk-assist-offcanvas.is-swiping-close {
+  transition: none !important;
 }
 
 .stk-assist-offcanvas .offcanvas-header {
@@ -2048,7 +2256,6 @@ tr.stk-row-clickable:hover > td {
   }
 
   .stk-main {
-    margin-left: 216px;
     padding: 18px 20px;
   }
 
@@ -2216,11 +2423,13 @@ tr.stk-row-clickable:hover > td {
     padding-right: 10px;
   }
 
-  /* Respeita área segura inferior (iPadOS / gestos de sistema) */
+/* Respeita área segura inferior e lateral (iPadOS / gestos de sistema) */
   .stk-leila-fab,
   #btnLeilaFab {
-    right: max(18px, env(safe-area-inset-right));
-    bottom: max(18px, env(safe-area-inset-bottom));
+    --leila-gap-left: max(18px, env(safe-area-inset-left));
+    --leila-gap-right: max(18px, env(safe-area-inset-right));
+    --leila-gap-bottom: max(18px, env(safe-area-inset-bottom));
+    --leila-gap-top: 76px;
   }
 
   /* Popovers cabendo sempre na tela */

@@ -14,6 +14,7 @@ window.StocklyApp = (() => {
   const COMPRAS_POR_PAGINA = 9;
   let comprasSortable = null;
   let arrastandoCompra = false;
+  let ignorarCliqueLeilaFab = false;
   let envioImagens = [];
   let kpiModalState = { tipo: null, dados: [] };
   const relatoriosChat = new Map();
@@ -391,6 +392,7 @@ window.StocklyApp = (() => {
     });
 
     iniciarBotaoLeila();
+    iniciarSwipeChatLeila();
     window.LeilaLab?.verificarAcessoAdmin();
     await loadMeta();
     await loadDashboard();
@@ -2757,11 +2759,94 @@ window.StocklyApp = (() => {
     const lbl = document.getElementById('leilaFabLabel');
     if (!btn || !lbl) return;
 
+    const STORAGE_KEY = 'stockly_leila_fab_corner';
+    const CANTOS_VALIDOS = new Set(['bottom-right', 'bottom-left', 'top-right', 'top-left']);
+    const FAB_SIZE = 56;
+
     let hoverAtivo = false;
     let introConcluida = false;
     let morphTimer = null;
+    let snapTimer = null;
+    let arrastando = false;
+    let pointerAtivoId = null;
+    let startX = 0;
+    let startY = 0;
+    let curLeft = 0;
+    let curTop = 0;
+    let cantoAlvo = 'bottom-right';
+
+    const aplicarCanto = (canto, salvar = false) => {
+      const valido = CANTOS_VALIDOS.has(canto) ? canto : 'bottom-right';
+      btn.classList.remove('pos-bottom-right', 'pos-bottom-left', 'pos-top-right', 'pos-top-left');
+      btn.classList.add(`pos-${valido}`);
+      btn.style.left = '';
+      btn.style.top = '';
+      btn.style.right = '';
+      btn.style.bottom = '';
+      cantoAlvo = valido;
+      if (salvar) {
+        try { localStorage.setItem(STORAGE_KEY, valido); } catch {}
+      }
+    };
+
+    // Restaura o último canto salvo pelo usuário
+    try {
+      const salvo = localStorage.getItem(STORAGE_KEY);
+      aplicarCanto(salvo || 'bottom-right', false);
+    } catch {
+      aplicarCanto('bottom-right', false);
+    }
+
+    // Guia visual sutil do canto onde o botão vai encaixar
+    let snapGuide = document.getElementById('leilaSnapGuide');
+    if (!snapGuide) {
+      snapGuide = document.createElement('div');
+      snapGuide.id = 'leilaSnapGuide';
+      snapGuide.className = 'stk-leila-snap-guide';
+      snapGuide.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(snapGuide);
+    }
+
+    const getCornerCoords = (canto) => {
+      const isCompact = window.innerWidth <= 576;
+      const gapX = isCompact ? 16 : 24;
+      const gapBottom = isCompact ? 16 : 24;
+      const topbarH = document.querySelector('.stk-topbar')?.getBoundingClientRect().height || 64;
+      const gapTop = Math.round(topbarH) + 14;
+
+      const leftX = gapX;
+      const rightX = Math.max(gapX, window.innerWidth - FAB_SIZE - gapX);
+      const topY = gapTop;
+      const bottomY = Math.max(gapTop, window.innerHeight - FAB_SIZE - gapBottom);
+
+      if (canto === 'top-left') return { left: leftX, top: topY };
+      if (canto === 'top-right') return { left: rightX, top: topY };
+      if (canto === 'bottom-left') return { left: leftX, top: bottomY };
+      return { left: rightX, top: bottomY };
+    };
+
+    const calcularCantoMaisProximo = (left, top) => {
+      const cx = left + FAB_SIZE / 2;
+      const cy = top + FAB_SIZE / 2;
+      const horiz = cx < window.innerWidth / 2 ? 'left' : 'right';
+      const vert = cy < window.innerHeight / 2 ? 'top' : 'bottom';
+      return `${vert}-${horiz}`;
+    };
+
+    const atualizarGuiaCanto = (canto, visivel) => {
+      if (!snapGuide) return;
+      if (!visivel) {
+        snapGuide.classList.remove('is-visible');
+        return;
+      }
+      const pos = getCornerCoords(canto);
+      snapGuide.style.left = `${pos.left}px`;
+      snapGuide.style.top = `${pos.top}px`;
+      snapGuide.classList.add('is-visible');
+    };
 
     const acionarMorph = () => {
+      if (arrastando) return;
       btn.classList.remove('is-morphing');
       void btn.offsetWidth;
       btn.classList.add('is-morphing');
@@ -2780,6 +2865,7 @@ window.StocklyApp = (() => {
 
     // Passo 1: expande exibindo "Olá, eu sou a Leila"
     setTimeout(() => {
+      if (arrastando) return;
       lbl.textContent = 'Olá, eu sou a Leila';
       btn.classList.add('is-expanded');
       acionarMorph();
@@ -2787,6 +2873,7 @@ window.StocklyApp = (() => {
 
     // Passo 2: troca suavemente para "Sua assistente virtual"
     setTimeout(() => {
+      if (arrastando) return;
       trocarTexto('Sua assistente virtual');
       acionarMorph();
     }, 3000);
@@ -2794,6 +2881,10 @@ window.StocklyApp = (() => {
     // Passo 3: recolhe para o círculo; a 3ª frase só aparece no hover
     setTimeout(() => {
       introConcluida = true;
+      if (arrastando) {
+        lbl.textContent = 'Pergunte à Leila';
+        return;
+      }
       if (hoverAtivo) {
         trocarTexto('Pergunte à Leila');
         acionarMorph();
@@ -2808,7 +2899,7 @@ window.StocklyApp = (() => {
 
     btn.addEventListener('mouseenter', () => {
       hoverAtivo = true;
-      if (introConcluida) {
+      if (introConcluida && !arrastando) {
         lbl.textContent = 'Pergunte à Leila';
         acionarMorph();
       }
@@ -2816,25 +2907,242 @@ window.StocklyApp = (() => {
 
     btn.addEventListener('mouseleave', () => {
       hoverAtivo = false;
-      if (introConcluida) {
+      if (introConcluida && !arrastando) {
         btn.classList.remove('is-expanded');
         acionarMorph();
       }
     });
 
     btn.addEventListener('focus', () => {
-      if (introConcluida) {
+      if (introConcluida && !arrastando) {
         lbl.textContent = 'Pergunte à Leila';
       }
     });
+
+    // ==================== ARRASTE LIVRE COM ENCAIXE NOS 4 CANTOS ====================
+    btn.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      clearTimeout(snapTimer);
+      btn.classList.remove('is-snapping');
+      pointerAtivoId = e.pointerId;
+      startX = e.clientX;
+      startY = e.clientY;
+      arrastando = false;
+    });
+
+    btn.addEventListener('pointermove', (e) => {
+      if (pointerAtivoId !== e.pointerId) return;
+
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+
+      if (!arrastando) {
+        if (Math.hypot(dx, dy) < 6) return;
+        arrastando = true;
+        btn.classList.remove('is-expanded', 'is-morphing');
+        btn.classList.add('is-dragging');
+        btn.style.right = 'auto';
+        btn.style.bottom = 'auto';
+        try { btn.setPointerCapture(e.pointerId); } catch {}
+      }
+
+      e.preventDefault();
+      const maxLeft = Math.max(8, window.innerWidth - FAB_SIZE - 8);
+      const maxTop = Math.max(8, window.innerHeight - FAB_SIZE - 8);
+      curLeft = Math.min(maxLeft, Math.max(8, e.clientX - FAB_SIZE / 2));
+      curTop = Math.min(maxTop, Math.max(8, e.clientY - FAB_SIZE / 2));
+
+      btn.style.left = `${curLeft}px`;
+      btn.style.top = `${curTop}px`;
+
+      cantoAlvo = calcularCantoMaisProximo(curLeft, curTop);
+      atualizarGuiaCanto(cantoAlvo, true);
+    });
+
+    const finalizarArraste = (e) => {
+      if (pointerAtivoId !== e.pointerId) return;
+      pointerAtivoId = null;
+      atualizarGuiaCanto(cantoAlvo, false);
+
+      if (!arrastando) return;
+
+      try { btn.releasePointerCapture(e.pointerId); } catch {}
+      arrastando = false;
+      ignorarCliqueLeilaFab = true;
+      setTimeout(() => { ignorarCliqueLeilaFab = false; }, 350);
+
+      const destino = getCornerCoords(cantoAlvo);
+      btn.classList.remove('is-dragging');
+      btn.classList.add('is-snapping');
+      void btn.offsetWidth;
+      btn.style.left = `${destino.left}px`;
+      btn.style.top = `${destino.top}px`;
+
+      clearTimeout(snapTimer);
+      snapTimer = setTimeout(() => {
+        btn.classList.remove('is-snapping');
+        aplicarCanto(cantoAlvo, true);
+        acionarMorph();
+      }, 400);
+    };
+
+    btn.addEventListener('pointerup', finalizarArraste);
+    btn.addEventListener('pointercancel', finalizarArraste);
   }
 
   function abrirAssistente() {
+    if (ignorarCliqueLeilaFab) return;
     if (!offcanvasAssist) return;
     offcanvasAssist.show();
     carregarAssistente();
     carregarChipsAssistente();
     carregarFrasesPlaceholderChat();
+  }
+
+  function iniciarSwipeChatLeila() {
+    const offEl = document.getElementById('offcanvasAssistente');
+    if (!offEl) return;
+
+    const EDGE_ZONE = 36; // largura em px da borda direita que ativa o swipe para abrir
+    let modo = null;      // 'open' | 'close' | null
+    let ativo = false;
+    let startX = 0;
+    let startY = 0;
+    let lastX = 0;
+    let startTime = 0;
+    let panelW = 0;
+    let cancelTimer = null;
+
+    const limparClassesSwipe = () => {
+      offEl.classList.remove('is-swipe-preview', 'is-swipe-cancel', 'is-swiping-close');
+      offEl.style.transform = '';
+    };
+
+    offEl.addEventListener('shown.bs.offcanvas', limparClassesSwipe);
+    offEl.addEventListener('hidden.bs.offcanvas', limparClassesSwipe);
+
+    const estaEmScrollHorizontal = (target) => {
+      let el = target;
+      while (el && el !== offEl && el !== document.body) {
+        if (el.matches?.('.table-responsive, #assistChips') && el.scrollWidth > el.clientWidth + 4) {
+          return true;
+        }
+        el = el.parentElement;
+      }
+      return false;
+    };
+
+    document.addEventListener('touchstart', (e) => {
+      if (e.touches.length !== 1) return;
+      if (document.querySelector('.modal.show') || document.querySelector('#mobileNav.show')) return;
+
+      const t = e.touches[0];
+      const aberto = offEl.classList.contains('show');
+
+      modo = null;
+      ativo = false;
+      startX = t.clientX;
+      startY = t.clientY;
+      lastX = t.clientX;
+      startTime = Date.now();
+
+      if (!aberto) {
+        // Ignora se o toque começou no botão flutuante da Leila (arraste do botão)
+        if (e.target.closest?.('#btnLeilaFab')) return;
+        if (window.innerWidth - t.clientX <= EDGE_ZONE) {
+          modo = 'open';
+          panelW = offEl.getBoundingClientRect().width || Math.min(540, window.innerWidth);
+        }
+      } else if (offEl.contains(e.target)) {
+        if (e.target.closest?.('input, textarea, select')) return;
+        if (estaEmScrollHorizontal(e.target)) return;
+        modo = 'close';
+        panelW = offEl.getBoundingClientRect().width || Math.min(540, window.innerWidth);
+      }
+    }, { passive: true });
+
+    document.addEventListener('touchmove', (e) => {
+      if (!modo || e.touches.length !== 1) return;
+
+      const t = e.touches[0];
+      const dx = t.clientX - startX;
+      const dy = t.clientY - startY;
+      lastX = t.clientX;
+
+      if (!ativo) {
+        // Se o usuário estiver rolando verticalmente, libera o gesto
+        if (Math.abs(dy) > 12 && Math.abs(dy) >= Math.abs(dx)) {
+          modo = null;
+          return;
+        }
+
+        if (modo === 'open' && dx < -10 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+          clearTimeout(cancelTimer);
+          ativo = true;
+          offEl.classList.remove('is-swipe-cancel');
+          offEl.classList.add('is-swipe-preview');
+        } else if (modo === 'close' && dx > 12 && dx > Math.abs(dy) * 1.35) {
+          ativo = true;
+          offEl.classList.add('is-swiping-close');
+        } else {
+          return;
+        }
+      }
+
+      e.preventDefault();
+      if (modo === 'open') {
+        const offset = Math.max(0, Math.min(panelW, panelW + dx));
+        offEl.style.transform = `translateX(${offset}px)`;
+      } else if (modo === 'close') {
+        const offset = Math.max(0, Math.min(panelW, dx));
+        offEl.style.transform = `translateX(${offset}px)`;
+      }
+    }, { passive: false });
+
+    const finalizarSwipe = () => {
+      if (!modo) return;
+      const modoAtual = modo;
+      const estavaAtivo = ativo;
+      const dx = lastX - startX;
+      const elapsed = Math.max(1, Date.now() - startTime);
+      const velocidade = Math.abs(dx) / elapsed;
+
+      modo = null;
+      ativo = false;
+
+      if (!estavaAtivo) return;
+
+      if (modoAtual === 'open') {
+        const deveAbrir = Math.abs(dx) >= Math.min(80, panelW * 0.22) || (dx < -30 && velocidade > 0.35);
+
+        if (deveAbrir) {
+          offEl.classList.remove('is-swipe-preview');
+          void offEl.offsetWidth;
+          offEl.style.transform = '';
+          abrirAssistente();
+          // Já abre diretamente na aba "Converse com Leila"
+          document.querySelector('#assistTabs [data-bs-target="#assistTabChat"]')?.click();
+        } else {
+          offEl.classList.remove('is-swipe-preview');
+          offEl.classList.add('is-swipe-cancel');
+          void offEl.offsetWidth;
+          offEl.style.transform = '';
+          clearTimeout(cancelTimer);
+          cancelTimer = setTimeout(() => offEl.classList.remove('is-swipe-cancel'), 400);
+        }
+      } else if (modoAtual === 'close') {
+        const deveFechar = dx >= Math.min(95, panelW * 0.25) || (dx > 35 && velocidade > 0.35);
+        offEl.classList.remove('is-swiping-close');
+        void offEl.offsetWidth;
+        offEl.style.transform = '';
+        if (deveFechar) {
+          offcanvasAssist?.hide();
+        }
+      }
+    };
+
+    document.addEventListener('touchend', finalizarSwipe, { passive: true });
+    document.addEventListener('touchcancel', finalizarSwipe, { passive: true });
   }
 
   async function carregarHistoricoChat() {
@@ -2847,10 +3155,7 @@ window.StocklyApp = (() => {
 
       feed.innerHTML = '';
       for (const item of historico) {
-        const userBubble = document.createElement('div');
-        userBubble.className = 'stk-msg user';
-        userBubble.textContent = item.pergunta;
-        feed.appendChild(userBubble);
+        feed.appendChild(criarBolhaUsuario(item.pergunta));
 
         const { node } = criarBolhaBot(item);
         feed.appendChild(node);
@@ -3178,6 +3483,107 @@ window.StocklyApp = (() => {
       .replace(/\n/g, '<br>');
   }
 
+  function limparMarkdownTexto(texto = '') {
+    return String(texto || '')
+      .replace(/\*\*(.+?)\*\*/g, '$1')
+      .replace(/\*(.+?)\*/g, '$1')
+      .trim();
+  }
+
+  function formatarBlocoParaCopia(bloco = {}) {
+    const partes = [];
+    const txt = limparMarkdownTexto(bloco.resposta || '');
+    if (txt) partes.push(txt);
+
+    if (bloco.tabela?.colunas?.length && bloco.tabela?.linhas?.length) {
+      const linhasValidas = bloco.tabela.linhas.filter(
+        l => !l.every(v => v === '' || v === null || v === undefined)
+      );
+      if (linhasValidas.length) {
+        const cab = bloco.tabela.colunas.join(' | ');
+        const corpo = linhasValidas.map(l => l.map(v => v ?? '-').join(' | ')).join('\n');
+        partes.push(`${cab}\n${corpo}`);
+      }
+    }
+    return partes.join('\n\n');
+  }
+
+  function extrairTextoCopiaBot(data = {}) {
+    if (Array.isArray(data.sub_respostas) && data.sub_respostas.length >= 2) {
+      return data.sub_respostas
+        .map(sub => {
+          const titulo = `${sub.indice}. ${sub.pergunta || ''}`.trim();
+          const corpo = formatarBlocoParaCopia(sub);
+          return corpo ? `${titulo}\n${corpo}` : titulo;
+        })
+        .filter(Boolean)
+        .join('\n\n');
+    }
+    return formatarBlocoParaCopia(data);
+  }
+
+  function criarBolhaUsuario(texto = '') {
+    const bubble = document.createElement('div');
+    bubble.className = 'stk-msg user has-copy';
+    bubble.dataset.copyText = String(texto || '');
+    bubble.innerHTML = `
+      <div class="stk-msg-actions">
+        <button type="button" class="stk-msg-action-btn"
+          onclick="StocklyApp.copiarMensagemChat(this)"
+          title="Copiar mensagem"
+          aria-label="Copiar mensagem">
+          <i class="ph ph-copy"></i>
+        </button>
+      </div>
+      <div>${escHtml(texto).replace(/\n/g, '<br>')}</div>
+    `;
+    return bubble;
+  }
+
+  async function copiarMensagemChat(btn) {
+    const msgEl = btn?.closest?.('.stk-msg');
+    const texto = (msgEl?.dataset?.copyText || msgEl?.innerText || '').trim();
+    if (!texto) return;
+
+    let copiado = false;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(texto);
+        copiado = true;
+      }
+    } catch {}
+
+    if (!copiado) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = texto;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        ta.style.pointerEvents = 'none';
+        document.body.appendChild(ta);
+        ta.select();
+        copiado = document.execCommand('copy');
+        ta.remove();
+      } catch {}
+    }
+
+    if (!copiado) {
+      return StocklyUI.toast('Não foi possível copiar a mensagem.', 'warning');
+    }
+
+    const ico = btn.querySelector('i');
+    if (ico) ico.className = 'ph-bold ph-check';
+    btn.classList.add('is-copied');
+    clearTimeout(btn._copyTimer);
+    btn._copyTimer = setTimeout(() => {
+      if (ico) ico.className = 'ph ph-copy';
+      btn.classList.remove('is-copied');
+    }, 1800);
+
+    StocklyUI.toast('Mensagem copiada!', 'success', 1600);
+  }
+
   function criarBolhaBot(data) {
     const msgId = `msg_${++respostaChatSeq}`;
     const stInicial = data.status_feedback || null;
@@ -3186,6 +3592,7 @@ window.StocklyApp = (() => {
     const botBubble = document.createElement('div');
     botBubble.className = 'stk-msg bot has-feedback';
     botBubble.dataset.msgId = msgId;
+    botBubble.dataset.copyText = extrairTextoCopiaBot(data);
 
     const btnCls = stInicial === 'APROVADA'
       ? 'is-approved'
@@ -3200,12 +3607,20 @@ window.StocklyApp = (() => {
         : 'Aprovar ou corrigir esta resposta da Leila');
 
     let html = `
-      <button type="button" class="stk-msg-help-btn ${btnCls}" id="fbBtn_${msgId}"
-        onclick="StocklyApp.abrirFeedbackLeila('${msgId}')"
-        title="${btnTitle}"
-        aria-label="Aprovar ou corrigir resposta">
-        <i class="${btnIco}"></i>
-      </button>
+      <div class="stk-msg-actions">
+        <button type="button" class="stk-msg-action-btn"
+          onclick="StocklyApp.copiarMensagemChat(this)"
+          title="Copiar resposta"
+          aria-label="Copiar resposta">
+          <i class="ph ph-copy"></i>
+        </button>
+        <button type="button" class="stk-msg-help-btn ${btnCls}" id="fbBtn_${msgId}"
+          onclick="StocklyApp.abrirFeedbackLeila('${msgId}')"
+          title="${btnTitle}"
+          aria-label="Aprovar ou corrigir resposta">
+          <i class="${btnIco}"></i>
+        </button>
+      </div>
       `;
 
     const renderBlocoResposta = (bloco) => {
@@ -3722,10 +4137,7 @@ window.StocklyApp = (() => {
     if (!pergunta || inp.disabled) return;
 
     const feed = document.getElementById('chatMessages');
-    const userBubble = document.createElement('div');
-    userBubble.className = 'stk-msg user';
-    userBubble.textContent = pergunta;
-    feed.appendChild(userBubble);
+    feed.appendChild(criarBolhaUsuario(pergunta));
     inp.value = '';
     atualizarVisibilidadeChips();
 
@@ -3807,8 +4219,19 @@ window.StocklyApp = (() => {
     const feed = document.getElementById('chatMessages');
     if (!feed || !texto) return;
     const bubble = document.createElement('div');
-    bubble.className = 'stk-msg bot';
-    bubble.innerHTML = `<div>${formatarTextoBot(texto)}</div>`;
+    bubble.className = 'stk-msg bot has-copy';
+    bubble.dataset.copyText = limparMarkdownTexto(texto);
+    bubble.innerHTML = `
+      <div class="stk-msg-actions">
+        <button type="button" class="stk-msg-action-btn"
+          onclick="StocklyApp.copiarMensagemChat(this)"
+          title="Copiar resposta"
+          aria-label="Copiar resposta">
+          <i class="ph ph-copy"></i>
+        </button>
+      </div>
+      <div>${formatarTextoBot(texto)}</div>
+    `;
     feed.appendChild(bubble);
     feed.scrollTop = feed.scrollHeight;
   }
@@ -4118,6 +4541,7 @@ window.StocklyApp = (() => {
     abrirModalEnsinarChapa,
     abrirFeedbackLeila,
     abrirImagemLeila,
+    copiarMensagemChat,
     baixarRelatorioChat,
     treinarPadroes,
     abrirModalEnvioPorId,
