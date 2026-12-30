@@ -2387,29 +2387,29 @@ tr.stk-row-clickable:hover > td {
   border-right-color: transparent !important;
 }
 
-/* ==================== ANIMAÇÃO RUBBER BAND NOS MODAIS ==================== */
+/* ==================== ANIMAÇÃO RUBBER BAND SUAVE (ESTILO APPLE / ECOFLOW) ==================== */
 @keyframes stkModalRubberBand {
   0% {
     opacity: 0;
-    transform: scale3d(0.90, 0.90, 1);
+    transform: translate3d(0, 10px, 0) scale3d(0.95, 0.95, 1);
   }
-  35% {
+  50% {
     opacity: 1;
-    transform: scale3d(1.06, 0.94, 1);
+    transform: translate3d(0, 0, 0) scale3d(1.018, 0.992, 1);
   }
-  58% {
-    transform: scale3d(0.97, 1.03, 1);
-  }
-  78% {
-    transform: scale3d(1.015, 0.988, 1);
+  76% {
+    transform: translate3d(0, 0, 0) scale3d(0.996, 1.004, 1);
   }
   100% {
     opacity: 1;
-    transform: scale3d(1, 1, 1);
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
   }
 }
 
-/* Remove o slide vertical padrão do Bootstrap para o Rubber Band entrar limpo */
+.modal.fade {
+  transition: opacity 0.14s ease-out !important;
+}
+
 .modal.fade .modal-dialog {
   transform: none !important;
   transition: none !important;
@@ -2418,7 +2418,7 @@ tr.stk-row-clickable:hover > td {
 .modal.show .modal-content {
   transform-origin: center center;
   will-change: transform, opacity;
-  animation: stkModalRubberBand 0.46s cubic-bezier(0.22, 1, 0.36, 1) both !important;
+  animation: stkModalRubberBand 0.38s cubic-bezier(0.22, 1, 0.36, 1) both !important;
 }
 
 @keyframes stk-step-fade {
