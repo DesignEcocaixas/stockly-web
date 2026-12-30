@@ -300,9 +300,9 @@ window.StocklyApp = (() => {
             const salvo = StocklyAPI.getUser() || {};
             localStorage.setItem('stockly_user', JSON.stringify({ ...salvo, ...perfil }));
           }
-        } catch {}
+        } catch { }
       })
-      .catch(() => {});
+      .catch(() => { });
 
     document.getElementById('btnAlertasTop')?.addEventListener('click', () => switchView('inicio'));
 
@@ -397,18 +397,18 @@ window.StocklyApp = (() => {
   }
 
   // Mantém o chat da Leila e o Laboratório alinhados quando o teclado virtual do tablet abre
-    if (window.visualViewport) {
-      window.visualViewport.addEventListener('resize', () => {
-        const chatEl = document.getElementById('chatMessages');
-        if (chatEl && document.activeElement?.closest('#offcanvasAssistente')) {
-          chatEl.scrollTop = chatEl.scrollHeight;
-        }
-        const labFeed = document.getElementById('labChatMessages');
-        if (labFeed && document.activeElement?.closest('#labTabChat')) {
-          labFeed.scrollTop = labFeed.scrollHeight;
-        }
-      });
-    }
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', () => {
+      const chatEl = document.getElementById('chatMessages');
+      if (chatEl && document.activeElement?.closest('#offcanvasAssistente')) {
+        chatEl.scrollTop = chatEl.scrollHeight;
+      }
+      const labFeed = document.getElementById('labChatMessages');
+      if (labFeed && document.activeElement?.closest('#labTabChat')) {
+        labFeed.scrollTop = labFeed.scrollHeight;
+      }
+    });
+  }
 
   function atualizarStepInsumoInicial() {
     const catId = Number(document.getElementById('insumoCategoria').value);
@@ -888,11 +888,11 @@ window.StocklyApp = (() => {
                         <td>${statusItemPedidoBadge(it.status_item)}</td>
                         <td class="text-end">
                           ${bloqueado
-            ? `<button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" disabled
+              ? `<button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" disabled
                                  title="Item já finalizado ou totalmente recebido">
                                  <i class="ph ph-check-circle"></i> Dar Entrada
                                </button>`
-            : `<button type="button" class="btn btn-sm btn-outline-success py-0 px-2"
+              : `<button type="button" class="btn btn-sm btn-outline-success py-0 px-2"
                                  onclick="StocklyApp.abrirRecebimentoDoKpi(${it.id}, '${escAttr(desc)}', '${escAttr(p.unidade_compra)}', '${escAttr(p.unidade_estoque)}', ${pedida}, ${recebida})">
                                  <i class="ph ph-package"></i> Dar Entrada
                                </button>`}
@@ -1327,7 +1327,7 @@ window.StocklyApp = (() => {
 
   function iniciarDragDropCompras(wrap) {
     if (comprasSortable) {
-      try { comprasSortable.destroy(); } catch {}
+      try { comprasSortable.destroy(); } catch { }
       comprasSortable = null;
     }
 
@@ -1605,8 +1605,8 @@ window.StocklyApp = (() => {
         <tr>
           <td>
             ${it.material && it.material !== 'NA'
-              ? `<span class="badge bg-light text-dark border">${escHtml(it.material)}</span>`
-              : '<span class="text-secondary">-</span>'}
+          ? `<span class="badge bg-light text-dark border">${escHtml(it.material)}</span>`
+          : '<span class="text-secondary">-</span>'}
           </td>
           <td>
             <div class="fw-semibold text-dark">
@@ -1922,21 +1922,21 @@ window.StocklyApp = (() => {
 
   // ==================== RELATÓRIO DINÂMICO DE COMPRAS ====================
   const REL_COMPRAS_COLUNAS = [
-    { key: 'codigo',        label: 'Pedido',        checked: true },
-    { key: 'status',        label: 'Status Pedido', checked: true },
-    { key: 'fornecedor',    label: 'Fornecedor',    checked: true },
-    { key: 'categoria',     label: 'Matéria-prima', checked: true },
-    { key: 'data_pedido',   label: 'Data Pedido',   checked: true },
-    { key: 'previsao',      label: 'Prev. Entrega', checked: true },
-    { key: 'data_entrega',  label: 'Últ. Entrega',  checked: false },
-    { key: 'material',      label: 'Material',      checked: true },
-    { key: 'item',          label: 'Medida / Item', checked: true },
-    { key: 'qtd_pedida',    label: 'Qtd. Pedida',   checked: true },
-    { key: 'qtd_recebida',  label: 'Qtd. Recebida', checked: true },
-    { key: 'qtd_pendente',  label: 'Falta Receber', checked: true },
-    { key: 'status_item',   label: 'Status Item',   checked: true },
+    { key: 'codigo', label: 'Pedido', checked: true },
+    { key: 'status', label: 'Status Pedido', checked: true },
+    { key: 'fornecedor', label: 'Fornecedor', checked: true },
+    { key: 'categoria', label: 'Matéria-prima', checked: true },
+    { key: 'data_pedido', label: 'Data Pedido', checked: true },
+    { key: 'previsao', label: 'Prev. Entrega', checked: true },
+    { key: 'data_entrega', label: 'Últ. Entrega', checked: false },
+    { key: 'material', label: 'Material', checked: true },
+    { key: 'item', label: 'Medida / Item', checked: true },
+    { key: 'qtd_pedida', label: 'Qtd. Pedida', checked: true },
+    { key: 'qtd_recebida', label: 'Qtd. Recebida', checked: true },
+    { key: 'qtd_pendente', label: 'Falta Receber', checked: true },
+    { key: 'status_item', label: 'Status Item', checked: true },
     { key: 'notas_fiscais', label: 'Notas Fiscais', checked: true },
-    { key: 'observacao',    label: 'Observação',    checked: false }
+    { key: 'observacao', label: 'Observação', checked: false }
   ];
 
   function abrirModalRelatorioCompras() {
@@ -2471,8 +2471,8 @@ window.StocklyApp = (() => {
         <td>${i.modelo}</td>
         <td>
           ${i.fornecedores
-            ? `<div class="d-flex flex-wrap gap-1">${String(i.fornecedores).split(',').map(f => `<span class="badge bg-light text-dark border fw-normal">${escHtml(f.trim())}</span>`).join('')}</div>`
-            : '<span class="text-secondary">-</span>'}
+        ? `<div class="d-flex flex-wrap gap-1">${String(i.fornecedores).split(',').map(f => `<span class="badge bg-light text-dark border fw-normal">${escHtml(f.trim())}</span>`).join('')}</div>`
+        : '<span class="text-secondary">-</span>'}
         </td>
         <td class="text-secondary">${i.chapa_modelos || '-'}</td>
         <td class="text-secondary">${i.unidade_estoque} / ${i.unidade_compra}</td>
@@ -3224,16 +3224,16 @@ window.StocklyApp = (() => {
         bHtml += `
           <div class="stk-faca-list">
             ${bloco.fichas_facas.map(f => {
-              const badgeCls = f.categoria_norm === 'plana'
-                ? 'plana'
-                : (f.categoria_norm === 'rotativa' ? 'rotativa' : 'outro');
-              const subFoto = [f.categoria, f.configuracao, f.componente, f.medida]
-                .filter(v => v && v !== 'Não informado')
-                .join(' • ');
-              const chapasHtml = Array.isArray(f.chapas_utilizadas) && f.chapas_utilizadas.length
-                ? `<div class="stk-faca-chapas-wrap">${f.chapas_utilizadas.map(ch => `<span class="stk-faca-chapa-tag">${escHtml(ch)}</span>`).join('')}</div>`
-                : `<div class="stk-faca-val is-empty">Não informado</div>`;
-              return `
+          const badgeCls = f.categoria_norm === 'plana'
+            ? 'plana'
+            : (f.categoria_norm === 'rotativa' ? 'rotativa' : 'outro');
+          const subFoto = [f.categoria, f.configuracao, f.componente, f.medida]
+            .filter(v => v && v !== 'Não informado')
+            .join(' • ');
+          const chapasHtml = Array.isArray(f.chapas_utilizadas) && f.chapas_utilizadas.length
+            ? `<div class="stk-faca-chapas-wrap">${f.chapas_utilizadas.map(ch => `<span class="stk-faca-chapa-tag">${escHtml(ch)}</span>`).join('')}</div>`
+            : `<div class="stk-faca-val is-empty">Não informado</div>`;
+          return `
                 <div class="stk-faca-card">
                   <div class="stk-faca-head">
                     <div class="stk-faca-title">${escHtml(f.titulo || f.modelo || 'Faca')}</div>
@@ -3263,7 +3263,7 @@ window.StocklyApp = (() => {
                   </div>
                 </div>
               `;
-            }).join('')}
+        }).join('')}
           </div>
         `;
       }
@@ -3297,10 +3297,10 @@ window.StocklyApp = (() => {
               </thead>
               <tbody>
                 ${bloco.tabela.linhas.map(l =>
-                  l.every(v => v === '' || v === null || v === undefined)
-                    ? `<tr class="stk-table-sep"><td colspan="${bloco.tabela.colunas.length}"></td></tr>`
-                    : `<tr>${l.map(v => `<td>${escHtml(v)}</td>`).join('')}</tr>`
-                ).join('')}
+          l.every(v => v === '' || v === null || v === undefined)
+            ? `<tr class="stk-table-sep"><td colspan="${bloco.tabela.colunas.length}"></td></tr>`
+            : `<tr>${l.map(v => `<td>${escHtml(v)}</td>`).join('')}</tr>`
+        ).join('')}
               </tbody>
             </table>
           </div>
@@ -3407,17 +3407,17 @@ window.StocklyApp = (() => {
       html += `
         <div class="stk-faca-list">
           ${data.fichas_facas.map(f => {
-            const badgeCls = f.categoria_norm === 'plana'
-              ? 'plana'
-              : (f.categoria_norm === 'rotativa' ? 'rotativa' : 'outro');
-            const subFoto = [f.categoria, f.configuracao, f.componente, f.medida]
-              .filter(v => v && v !== 'Não informado')
-              .join(' • ');
-            const chapasHtml = Array.isArray(f.chapas_utilizadas) && f.chapas_utilizadas.length
-              ? `<div class="stk-faca-chapas-wrap">${f.chapas_utilizadas.map(ch => `<span class="stk-faca-chapa-tag">${escHtml(ch)}</span>`).join('')}</div>`
-              : `<div class="stk-faca-val is-empty">Não informado</div>`;
+        const badgeCls = f.categoria_norm === 'plana'
+          ? 'plana'
+          : (f.categoria_norm === 'rotativa' ? 'rotativa' : 'outro');
+        const subFoto = [f.categoria, f.configuracao, f.componente, f.medida]
+          .filter(v => v && v !== 'Não informado')
+          .join(' • ');
+        const chapasHtml = Array.isArray(f.chapas_utilizadas) && f.chapas_utilizadas.length
+          ? `<div class="stk-faca-chapas-wrap">${f.chapas_utilizadas.map(ch => `<span class="stk-faca-chapa-tag">${escHtml(ch)}</span>`).join('')}</div>`
+          : `<div class="stk-faca-val is-empty">Não informado</div>`;
 
-            return `
+        return `
               <div class="stk-faca-card">
                 <div class="stk-faca-head">
                   <div class="stk-faca-title">${escHtml(f.titulo || f.modelo || 'Faca')}</div>
@@ -3448,7 +3448,7 @@ window.StocklyApp = (() => {
                 </div>
               </div>
             `;
-          }).join('')}
+      }).join('')}
         </div>
       `;
     }
@@ -3483,10 +3483,10 @@ window.StocklyApp = (() => {
             </thead>
             <tbody>
               ${data.tabela.linhas.map(l =>
-                l.every(v => v === '' || v === null || v === undefined)
-                  ? `<tr class="stk-table-sep"><td colspan="${data.tabela.colunas.length}"></td></tr>`
-                  : `<tr>${l.map(v => `<td>${escHtml(v)}</td>`).join('')}</tr>`
-              ).join('')}
+        l.every(v => v === '' || v === null || v === undefined)
+          ? `<tr class="stk-table-sep"><td colspan="${data.tabela.colunas.length}"></td></tr>`
+          : `<tr>${l.map(v => `<td>${escHtml(v)}</td>`).join('')}</tr>`
+      ).join('')}
             </tbody>
           </table>
         </div>
