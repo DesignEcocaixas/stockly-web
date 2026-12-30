@@ -873,17 +873,29 @@ window.StocklyApp = (() => {
                 <tbody>
                   ${(p.itens || []).map(it => {
           const desc = `${it.medida || ''} ${it.modelo}`.trim();
+          const pedida = Number(it.qtd_pedida || 0);
+          const recebida = Number(it.qtd_recebida || 0);
+          const bloqueado =
+            p.status === 'CANCELADO' ||
+            ['ENTREGUE', 'SEM_SALDO', 'CANCELADO'].includes(it.status_item) ||
+            (pedida > 0 && recebida >= pedida);
+
           return `
                       <tr>
                         <td><strong>${it.medida || ''}</strong> ${it.modelo} ${it.material !== 'NA' ? '(' + it.material + ')' : ''}</td>
-                        <td>${Number(it.qtd_pedida).toLocaleString('pt-BR')} ${p.unidade_compra}</td>
-                        <td>${Number(it.qtd_recebida).toLocaleString('pt-BR')} ${p.unidade_compra}</td>
-                        <td><span class="badge bg-light text-dark border">${it.status_item}</span></td>
+                        <td>${pedida.toLocaleString('pt-BR')} ${p.unidade_compra}</td>
+                        <td>${recebida.toLocaleString('pt-BR')} ${p.unidade_compra}</td>
+                        <td>${statusItemPedidoBadge(it.status_item)}</td>
                         <td class="text-end">
-                          <button class="btn btn-sm btn-outline-success py-0 px-2"
-                            onclick="StocklyApp.abrirRecebimentoDoKpi(${it.id}, '${escAttr(desc)}', '${escAttr(p.unidade_compra)}', '${escAttr(p.unidade_estoque)}', ${it.qtd_pedida}, ${it.qtd_recebida})">
-                            <i class="ph ph-package"></i> Dar Entrada
-                          </button>
+                          ${bloqueado
+            ? `<button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" disabled
+                                 title="Item já finalizado ou totalmente recebido">
+                                 <i class="ph ph-check-circle"></i> Dar Entrada
+                               </button>`
+            : `<button type="button" class="btn btn-sm btn-outline-success py-0 px-2"
+                                 onclick="StocklyApp.abrirRecebimentoDoKpi(${it.id}, '${escAttr(desc)}', '${escAttr(p.unidade_compra)}', '${escAttr(p.unidade_estoque)}', ${pedida}, ${recebida})">
+                                 <i class="ph ph-package"></i> Dar Entrada
+                               </button>`}
                         </td>
                       </tr>
                     `;
